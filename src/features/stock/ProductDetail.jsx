@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import Icon from '../../components/Icon.jsx'
+import Sheet from '../../components/Sheet.jsx'
 import { useActivitiesAll, useActivityTypes, useLedgers, useMovesAll, useProducts } from '../../db/hooks.js'
 import { money, num, thaiDate } from '../../lib/format.js'
 import { sortMoves } from '../../lib/stock.js'
@@ -17,6 +18,7 @@ export default function ProductDetail() {
   const activities = useActivitiesAll()
   const types = useActivityTypes()
   const [open, setOpen] = useState(null)
+  const [photoOpen, setPhotoOpen] = useState(false)
 
   const product = products?.find((p) => p.id === id)
   const mine = useMemo(() => (moves ? sortMoves(moves.filter((m) => m.productId === id)).reverse() : []), [moves, id])
@@ -40,6 +42,20 @@ export default function ProductDetail() {
         </div>
         <button className="icon-btn" onClick={() => setOpen({ kind: 'product', initial: product })} aria-label="แก้ไขสินค้า"><Icon name="edit" /></button>
       </div>
+
+      {product.photo ? (
+        <button type="button" className="card prod-detail-photo" onClick={() => setPhotoOpen(true)} aria-label="ดูรูปสินค้าขนาดใหญ่">
+          <img src={product.photo} alt={product.name} />
+          {product.note && <p className="small muted">{product.note}</p>}
+        </button>
+      ) : (
+        <div className="row">
+          {product.note && <p className="small muted grow">{product.note}</p>}
+          <button type="button" className="btn btn-ghost link-btn" onClick={() => setOpen({ kind: 'product', initial: product })}>
+            <Icon name="camera" size={18} />เพิ่มรูปสินค้า
+          </button>
+        </div>
+      )}
 
       <div className="grid-3 stats">
         <div className="card stat"><span>คงเหลือ</span><b className={L.onHand < 0 ? 'neg' : ''}>{num(L.onHand)}</b><span>{product.unit} <StockBadge onHand={L.onHand} lowAt={product.lowAt} /></span></div>
@@ -94,6 +110,12 @@ export default function ProductDetail() {
             )
           })}
         </div>
+      )}
+
+      {photoOpen && product.photo && (
+        <Sheet title={product.name} onClose={() => setPhotoOpen(false)}>
+          <img src={product.photo} alt={product.name} className="prod-photo-full" />
+        </Sheet>
       )}
       <StockSheets open={open} setOpen={setOpen} products={products} ledgers={ledgers} onProductDeleted={() => nav('/stock')} />
     </section>

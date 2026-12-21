@@ -1,33 +1,78 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import Icon from '../../components/Icon.jsx'
 import Sheet from '../../components/Sheet.jsx'
-import { Field, NumberInput, toNum } from '../../components/ui.jsx'
-import { PRODUCT_CATEGORIES, UNITS, UNIT_LABEL } from './units.js'
+import { Field, NumberInput, toNum, useUi } from '../../components/ui.jsx'
+import { db } from '../../db/db.js'
+import { setSetting } from '../../db/repo.js'
+import { imageFileToProductPhoto } from '../../lib/productPhoto.js'
+import { UNITS, UNIT_LABEL, collectCategories } from './units.js'
 
-export default function ProductForm({ initial, defaultCategory, onSave, onDelete, onClose }) {
+export default function ProductForm({ initial, defaultCategory, products = [], onSave, onDelete, onClose }) {
+  const ui = useUi()
+  const savedCats = useLiveQuery(async () => (await db.settings.get('productCategories'))?.value || [], [])
+  const categories = collectCategories(products, savedCats)
+  const fileRef = useRef()
+
   const [f, setF] = useState({
     name: initial?.name || '',
     category: initial?.category || defaultCategory || 'ปุ๋ย',
     unit: initial?.unit || 'กก.',
     lowAt: initial?.lowAt ?? '',
     note: initial?.note || '',
+    photo: initial?.photo || null,
   })
+  const [addingCat, setAddingCat] = useState(false)
+  const [customCat, setCustomCat] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+
   // สินค้าเก่าที่ใช้หน่วยอื่น (เช่น กระสอบ) ยังเลือกหน่วยเดิมไว้ได้
   const oldUnit = initial?.unit && !UNITS.includes(initial.unit) ? initial.unit : null
   const unitChanged = initial && f.unit !== initial.unit
   const [err, setErr] = useState('')
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v?.target ? v.target.value : v }))
 
-  const save = () => {
+  const addCustomCategory = async () => {
+    const clean = customCat.trim()
+    if (!clean) return
+    const nextSaved = [...new Set([...(savedCats || []), clean])]
+    await setSetting('productCategories', nextSaved)
+    setF((s) => ({ ...s, category: clean }))
+    setCustomCat('')
+    setAddingCat(false)
+  }
+
+  const pickPhoto = async (file) => {
+    if (!file) return
+    setPhotoBusy(true)
+    try {
+      const dataUrl = await imageFileToProductPhoto(file)
+      setF((s) => ({ ...s, photo: dataUrl }))
+    } catch (e) {
+      ui.toast(e?.message || 'อ่านรูปไม่ได้')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const save = async () => {
     if (!f.name.trim()) return setErr('ใส่ชื่อสินค้าก่อน')
+    let finalCategory = f.category
+    if (addingCat && customCat.trim()) {
+      finalCategory = customCat.trim()
+      const nextSaved = [...new Set([...(savedCats || []), finalCategory])]
+      await setSetting('productCategories', nextSaved)
+    }
     const keepOld = oldUnit && f.unit === oldUnit
     onSave({
       name: f.name.trim(),
-      category: f.category,
+      category: finalCategory || 'อื่น ๆ',
       unit: f.unit,
       subUnit: keepOld ? initial.subUnit ?? null : null,
       subPerBase: keepOld ? initial.subPerBase ?? null : null,
       lowAt: f.lowAt === '' ? null : toNum(f.lowAt),
       note: f.note,
+      photo: f.photo || null,
     })
   }
 
@@ -38,21 +83,85 @@ export default function ProductForm({ initial, defaultCategory, onSave, onDelete
       footer={
         <>
           {onDelete && <button className="btn btn-danger" onClick={onDelete}>ลบ</button>}
-          <button className="btn btn-primary grow btn-lg" onClick={save}>บันทึก</button>
+          <button className="btn btn-primary grow btn-lg" onClick={save} disabled={photoBusy}>บันทึก</button>
         </>
       }
     >
       <Field label="ชื่อสินค้า" error={err}>
         <input value={f.name} onChange={set('name')} placeholder="เช่น ปุ๋ย 15-15-15" autoFocus={!initial} />
       </Field>
+
+      <div className="field">
+        <span>รูปสินค้า (ไม่บังคับ)</span>
+        {f.photo ? (
+          <div className="prod-photo-row">
+            <img src={f.photo} alt="" className="prod-photo-preview" />
+            <div className="prod-photo-actions">
+              <button type="button" className="btn" onClick={() => fileRef.current.click()} disabled={photoBusy}>
+                {photoBusy ? 'กำลังย่อรูป...' : 'เปลี่ยนรูป'}
+              </button>
+              <button type="button" className="btn btn-danger" onClick={() => setF((s) => ({ ...s, photo: null }))}>
+                ลบรูป
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="prod-photo-add" onClick={() => fileRef.current.click()} disabled={photoBusy}>
+            <Icon name="camera" size={22} />
+            <span>{photoBusy ? 'กำลังย่อรูป...' : 'ถ่ายรูป หรือเลือกรูปถุงปุ๋ย / ขวดยา'}</span>
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) pickPhoto(file)
+          }}
+        />
+      </div>
+
       <div className="field">
         <span>หมวด</span>
         <div className="row-wrap">
-          {PRODUCT_CATEGORIES.map((c) => (
-            <button key={c} type="button" className={`chip ${f.category === c ? 'on' : ''}`} onClick={() => set('category')(c)}>{c}</button>
+          {categories.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`chip ${!addingCat && f.category === c ? 'on' : ''}`}
+              onClick={() => { setAddingCat(false); set('category')(c) }}
+            >
+              {c}
+            </button>
           ))}
+          <button
+            type="button"
+            className={`chip chip-add ${addingCat ? 'on' : ''}`}
+            onClick={() => setAddingCat((v) => !v)}
+          >
+            <Icon name="plus" size={15} />เพิ่มหมวด
+          </button>
         </div>
+        {addingCat && (
+          <div className="row cat-add-row">
+            <input
+              className="input grow"
+              value={customCat}
+              onChange={(e) => setCustomCat(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomCategory() } }}
+              placeholder="พิมพ์ชื่อหมวด เช่น ฮอร์โมน, สารจับใบ, ชีวภัณฑ์"
+              autoFocus
+            />
+            <button type="button" className="btn btn-primary" onClick={addCustomCategory} disabled={!customCat.trim()}>
+              เพิ่ม
+            </button>
+          </div>
+        )}
       </div>
+
       <div className="field">
         <span>หน่วยที่ใช้นับสต็อก</span>
         <div className="unit-grid">

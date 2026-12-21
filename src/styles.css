@@ -191,6 +191,7 @@ p { margin: 0; }
 .chip.on { background: var(--green); border-color: var(--green); color: var(--on-green); font-weight: 700; }
 .chip-soft { background: var(--card); color: var(--ink); }
 .chip-add { background: var(--card); border: 1.5px dashed var(--leaf); color: var(--green-d); font-weight: 700; }
+.chip-add.on { background: var(--green); border: 1.5px solid var(--green); color: var(--on-green); }
 .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
 
 .card {
@@ -370,6 +371,36 @@ a.list-item::after {
 .mv-tag.adj { background: var(--surface); color: var(--ink-2); }
 .unit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .unit-grid .chip { justify-content: center; min-height: 48px; font-size: 16px; border-radius: 14px; }
+.cat-add-row { margin-top: 6px; }
+.prod-thumb {
+  width: 50px; height: 50px; border-radius: 12px; object-fit: cover; flex: none;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.prod-thumb-empty {
+  width: 50px; height: 50px; border-radius: 12px; flex: none;
+  display: grid; place-items: center; background: var(--surface); color: var(--muted);
+  border: 1px solid var(--line);
+}
+.prod-photo-add {
+  width: 100%; min-height: 76px; padding: 14px 16px; border-radius: 14px;
+  border: 1.5px dashed var(--line-strong); background: var(--surface); color: var(--ink-2);
+  display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 15px;
+}
+.prod-photo-add:active { background: var(--green-l); border-color: var(--leaf); color: var(--green-d); }
+.prod-photo-row { display: flex; align-items: center; gap: 12px; }
+.prod-photo-preview {
+  width: 88px; height: 88px; border-radius: 16px; object-fit: cover; flex: none;
+  border: 1px solid var(--line); background: var(--card);
+}
+.prod-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.prod-photo-actions .btn { min-height: 42px; padding: 6px 14px; font-size: 15px; }
+.prod-detail-photo {
+  padding: 10px; display: grid; gap: 8px; text-align: left; width: 100%; cursor: pointer;
+}
+.prod-detail-photo img {
+  width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; display: block;
+}
+.prod-photo-full { width: 100%; height: auto; border-radius: 14px; display: block; }
 
 /* ---------- today / activity ---------- */
 .today-page { gap: 16px; }

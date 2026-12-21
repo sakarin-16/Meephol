@@ -31,6 +31,7 @@ export default function StockSheets({ open, setOpen, products, ledgers, onProduc
       <ProductForm
         initial={open.initial}
         defaultCategory={open.category}
+        products={products}
         onClose={close}
         onSave={async (data) => {
           if (open.initial) await update('products', open.initial.id, data)

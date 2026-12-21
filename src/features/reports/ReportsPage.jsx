@@ -7,8 +7,10 @@ import { EmptyState } from '../../components/ui.jsx'
 import DateField from '../../components/DateField.jsx'
 import Bars, { StackBar } from './Bars.jsx'
 
-// สีหมวด: ช่องสี 1–4 ของชุดสีมาตรฐาน เรียงตายตัว
+// สีหมวด: ช่องสี 1–4 ของชุดสีมาตรฐาน + สีเสริมสำหรับหมวดที่ผู้ใช้เพิ่มเอง
 const CAT_COLOR = { 'ปุ๋ย': 'var(--s1)', 'ยาและสารเคมี': 'var(--s2)', 'อื่น ๆ': 'var(--s3)', 'ค่าใช้จ่ายอื่น': 'var(--s4)' }
+const EXTRA_COLORS = ['#7c5cdb', '#0d9488', '#d946ef', '#e11d48', '#0284c7']
+const colorOfCat = (c, i) => CAT_COLOR[c] || EXTRA_COLORS[i % EXTRA_COLORS.length]
 const pad = (n) => String(n).padStart(2, '0')
 const lastDay = (y, m) => new Date(y, m, 0).getDate()
 
@@ -58,6 +60,9 @@ export default function ReportsPage() {
   if (!data || !plots) return <section className="page" />
   const { rep, yearRep } = data
   const rows = rep.rows.filter((r) => r.total > 0 || !r.deleted)
+  const extraCats = [...new Set(rows.flatMap((r) => Object.keys(r.byCategory).filter((c) => !CATEGORIES.includes(c) && (r.byCategory[c] || 0) > 0)))]
+    .sort((a, b) => a.localeCompare(b, 'th'))
+  const reportCats = ['ปุ๋ย', 'ยาและสารเคมี', ...extraCats, 'อื่น ๆ', 'ค่าใช้จ่ายอื่น']
   const maxRow = Math.max(...rows.map((r) => r.total), 0)
   const years = Array.from({ length: 6 }, (_, i) => Number(today.slice(0, 4)) - i)
   const rangeLabel = mode === 'month' ? `${MONTHS_TH_FULL[month - 1]} ${year + 543}` : mode === 'year' ? `ปี ${year + 543}` : `${thaiDate(range.from)} – ${thaiDate(range.to)}`
@@ -101,7 +106,7 @@ export default function ReportsPage() {
         ) : (
           <>
             <div className="legend">
-              {CATEGORIES.map((c) => <span key={c}><i style={{ background: CAT_COLOR[c] }} />{c}</span>)}
+              {reportCats.map((c, ci) => <span key={c}><i style={{ background: colorOfCat(c, ci) }} />{c}</span>)}
             </div>
             {rows.map((r) => (
               <div key={r.plotId} className={`plot-cost ${r.deleted ? 'gone' : ''}`}>
@@ -110,7 +115,7 @@ export default function ReportsPage() {
                   <b className="grow">{r.name}{r.deleted && ' (ลบแล้ว)'}</b>
                   <b className="num">{money(r.total)}</b>
                 </div>
-                <StackBar max={maxRow || 1} parts={CATEGORIES.map((c) => ({ key: c, value: r.byCategory[c] || 0, color: CAT_COLOR[c] }))} />
+                <StackBar max={maxRow || 1} parts={reportCats.map((c, ci) => ({ key: c, value: r.byCategory[c] || 0, color: colorOfCat(c, ci) }))} />
                 <div className="row small muted">
                   <span className="grow">{r.plotId === '__garden' ? 'งานที่ไม่ระบุแปลง' : formatArea(r.areaSqm)}</span>
                   <span>{r.perRai != null ? `${money(r.perRai)} บ./ไร่` : 'ยังไม่มีพื้นที่'}</span>

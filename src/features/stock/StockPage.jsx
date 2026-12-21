@@ -4,7 +4,7 @@ import Icon from '../../components/Icon.jsx'
 import { EmptyState } from '../../components/ui.jsx'
 import { useLedgers, useProducts } from '../../db/hooks.js'
 import { money } from '../../lib/format.js'
-import { PRODUCT_CATEGORIES, fmtQty } from './units.js'
+import { collectCategories, fmtQty } from './units.js'
 import StockSheets from './StockSheets.jsx'
 
 export function StockBadge({ onHand, lowAt }) {
@@ -20,7 +20,10 @@ export default function StockPage() {
   if (!products || !ledgers) return <section className="page" />
 
   const total = products.reduce((s, p) => s + (ledgers.get(p.id)?.value || 0), 0)
-  const groups = PRODUCT_CATEGORIES.map((c) => [c, products.filter((p) => p.category === c).sort((a, b) => a.name.localeCompare(b.name, 'th'))]).filter(([, l]) => l.length)
+  const categories = collectCategories(products)
+  const groups = categories
+    .map((c) => [c, products.filter((p) => (p.category || 'อื่น ๆ') === c).sort((a, b) => a.name.localeCompare(b.name, 'th'))])
+    .filter(([, l]) => l.length)
 
   return (
     <section className="page">
@@ -51,6 +54,11 @@ export default function StockPage() {
                 const L = ledgers.get(p.id) || { onHand: 0, avg: 0, value: 0, hasPrice: false }
                 return (
                   <Link key={p.id} to={`/stock/${p.id}`} className="list-item stock-row">
+                    {p.photo ? (
+                      <img src={p.photo} alt="" className="prod-thumb" loading="lazy" />
+                    ) : (
+                      <span className="prod-thumb-empty" aria-hidden="true"><Icon name="box" size={20} /></span>
+                    )}
                     <div className="grow">
                       <div className="row"><b>{p.name}</b><StockBadge onHand={L.onHand} lowAt={p.lowAt} /></div>
                       <div className="muted small">{L.hasPrice ? `เฉลี่ย ${money(L.avg)} บ./${p.unit}` : 'ยังไม่มีราคา'}</div>

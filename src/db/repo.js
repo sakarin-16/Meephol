@@ -36,5 +36,5 @@ export async function getSetting(key, fallback = null) {
 }
 export async function setSetting(key, value) {
   await db.settings.put({ key, value })
-  if (key === 'theme' || key === 'billLogo' || key === 'weighVoice') notifyWrite()
+  if (key === 'theme' || key === 'billLogo' || key === 'weighVoice' || key === 'productCategories') notifyWrite()
 }

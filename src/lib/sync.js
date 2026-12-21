@@ -9,7 +9,7 @@ export const SYNC_COLLECTIONS = [
 ]
 
 const USER_DATA_COLLECTIONS = ['plots', 'activities', 'products', 'stockMoves', 'weighSessions', 'bills']
-const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice']
+const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice', 'productCategories']
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
 
 async function blobToDataUrl(blob) {
