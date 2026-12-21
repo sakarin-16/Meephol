@@ -1,0 +1,63 @@
+import { db } from '../../db/db.js'
+import { sessionTotals } from '../../lib/weigh.js'
+import { uuid } from '../../lib/uuid.js'
+
+const uid = () => uuid()
+const DEFAULT_GRADES = () => [
+  { id: uid(), name: 'เกรด A', pricePerKg: '' },
+  { id: uid(), name: 'เกรด B', pricePerKg: '' },
+  { id: uid(), name: 'ตกเกรด', pricePerKg: '' },
+]
+
+// คืนรอบชั่งที่เปิดอยู่ ถ้าไม่มีให้สร้างใหม่โดยใช้ค่าจากรอบล่าสุด (ทำใน transaction กันสร้างซ้ำ)
+export function ensureOpenSession(gardenId) {
+  return db.transaction('rw', db.weighSessions, async () => {
+    const all = await db.weighSessions.where({ gardenId }).filter((s) => !s.deletedAt).toArray()
+    const open = all.find((s) => s.status === 'open')
+    if (open) return open.id
+    const last = all.filter((s) => s.status === 'billed').sort((a, b) => b.billedAt - a.billedAt)[0]
+    const grades = last ? last.grades.map((g) => ({ ...g, id: uid() })) : DEFAULT_GRADES()
+    const now = Date.now()
+    const s = {
+      id: uid(), gardenId, status: 'open', createdAt: now, updatedAt: now, deletedAt: null,
+      crop: last?.crop || 'ทุเรียน', tareKg: last?.tareKg ?? 0, grades, currentGradeId: grades[0].id,
+      baskets: [], seller: last?.seller || '', buyer: last?.buyer || '', note: '', startedAt: now, billedAt: null,
+    }
+    await db.weighSessions.add(s)
+    return s.id
+  })
+}
+
+export const patchSession = (id, patch) => db.weighSessions.update(id, { ...patch, updatedAt: Date.now() })
+
+export async function addBasket(s, scaleKg) {
+  const basket = { id: uid(), gradeId: s.currentGradeId, scaleKg, tareKg: Number(s.tareKg) || 0, at: Date.now() }
+  await patchSession(s.id, { baskets: [...s.baskets, basket] })
+  return basket
+}
+
+// ออกบิล: เลขที่ = ปีพ.ศ.2หลัก+เดือน+วัน-ลำดับของวันนั้น
+// อ่านรอบจากฐานข้อมูลใน transaction: กดซ้ำได้บิลเดิม และใช้ค่าที่บันทึกล่าสุดเสมอ
+export async function billSession(session) {
+  return db.transaction('rw', db.weighSessions, db.bills, async () => {
+    const s = await db.weighSessions.get(session.id)
+    if (s.status !== 'open') {
+      const existing = await db.bills.where({ sessionId: s.id }).first()
+      if (existing) return existing.id
+    }
+    const d = new Date()
+    const prefix = `${String(d.getFullYear() + 543).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    const sameDay = await db.bills.filter((b) => b.number?.startsWith(prefix)).count()
+    const number = `${prefix}-${sameDay + 1}`
+    const grades = s.grades.map((g) => ({ ...g, pricePerKg: Number(g.pricePerKg) || 0 }))
+    const snapshot = { crop: s.crop, tareKg: s.tareKg, grades, baskets: s.baskets, seller: s.seller, buyer: s.buyer, note: s.note }
+    const now = Date.now()
+    const bill = {
+      id: uid(), gardenId: s.gardenId, sessionId: s.id, number, snapshot,
+      totals: sessionTotals({ grades, baskets: s.baskets }), createdAt: now, updatedAt: now, deletedAt: null,
+    }
+    await db.bills.add(bill)
+    await db.weighSessions.update(s.id, { status: 'billed', billedAt: now, updatedAt: now, grades })
+    return bill.id
+  })
+}

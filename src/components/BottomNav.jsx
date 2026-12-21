@@ -1,0 +1,36 @@
+import { NavLink } from 'react-router'
+import Icon from './Icon.jsx'
+import { useAuth } from '../features/auth/AuthContext.jsx'
+
+const TABS = [
+  ['/', 'today', 'วันนี้'],
+  ['/plots', 'map', 'แปลง'],
+  ['/stock', 'box', 'สต็อก'],
+  ['/reports', 'chart', 'รายงาน'],
+  ['/weigh', 'scale', 'ชั่ง'],
+]
+
+export default function BottomNav() {
+  const auth = useAuth()
+  return (
+    <nav className="bottom-nav" aria-label="เมนูหลัก" data-tour="nav">
+      {TABS.map(([to, icon, label]) => (
+        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+          <Icon name={icon} />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+      {/* จอคอม: เมนูด้านซ้ายมีตั้งค่าและบัญชีด้วย */}
+      <NavLink to="/settings" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`} data-tour="head-settings">
+        <Icon name="gear" />
+        <span>ตั้งค่า</span>
+      </NavLink>
+      {auth?.cloudEnabled && !auth.loading && !auth.user && (
+        <button type="button" className="desk-only nav-auth-btn" onClick={auth.openAuth}>
+          <Icon name="check" size={18} />
+          <span>สมัครฟรี / เข้าสู่ระบบ</span>
+        </button>
+      )}
+    </nav>
+  )
+}

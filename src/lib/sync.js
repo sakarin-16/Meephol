@@ -1,0 +1,235 @@
+import { db } from '../db/db.js'
+import { setSetting } from '../db/repo.js'
+import { supabase } from './supabase.js'
+import { mergeRecords, chooseSyncStrategy } from './syncMerge.js'
+
+export const SYNC_COLLECTIONS = [
+  'plots', 'trees', 'activityTypes', 'activities',
+  'products', 'stockMoves', 'photos', 'weighSessions', 'bills',
+]
+
+const USER_DATA_COLLECTIONS = ['plots', 'activities', 'products', 'stockMoves', 'weighSessions', 'bills']
+const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice']
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+
+async function blobToDataUrl(blob) {
+  if (!blob || blob.size > MAX_PHOTO_BYTES) return null
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return `data:${blob.type || 'image/jpeg'};base64,${btoa(bin)}`
+}
+
+function dataUrlToBlob(url) {
+  const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(url || '')
+  if (!m) return null
+  const bin = atob(m[3])
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: m[1] || 'image/jpeg' })
+}
+
+async function serializeRow(collection, row) {
+  if (collection !== 'photos') return row
+  const blobUrl = row.blob instanceof Blob ? await blobToDataUrl(row.blob) : (typeof row.blob === 'string' ? row.blob : null)
+  return { ...row, blob: blobUrl }
+}
+
+function deserializeRow(collection, row) {
+  if (collection !== 'photos') return row
+  return { ...row, blob: typeof row.blob === 'string' ? dataUrlToBlob(row.blob) : row.blob ?? null }
+}
+
+function toCloudGarden(g, ownerId) {
+  const { id, name, createdAt, updatedAt, deletedAt, ...rest } = g
+  return {
+    id,
+    owner_id: ownerId,
+    name: name || 'สวนของฉัน',
+    data: rest,
+    created_at_ms: createdAt ?? Date.now(),
+    updated_at_ms: updatedAt ?? Date.now(),
+    deleted_at_ms: deletedAt ?? null,
+  }
+}
+
+function fromCloudGarden(row) {
+  return {
+    ...(row.data || {}),
+    id: row.id,
+    gardenId: row.id,
+    name: row.name,
+    createdAt: Number(row.created_at_ms),
+    updatedAt: Number(row.updated_at_ms),
+    deletedAt: row.deleted_at_ms != null ? Number(row.deleted_at_ms) : null,
+  }
+}
+
+async function toCloudRecord(collection, row, ownerId) {
+  const payload = await serializeRow(collection, row)
+  return {
+    id: row.id,
+    garden_id: row.gardenId,
+    owner_id: ownerId,
+    collection,
+    payload,
+    created_at_ms: row.createdAt ?? Date.now(),
+    updated_at_ms: row.updatedAt ?? Date.now(),
+    deleted_at_ms: row.deletedAt ?? null,
+  }
+}
+
+function fromCloudRecord(row) {
+  const base = deserializeRow(row.collection, row.payload || {})
+  return {
+    ...base,
+    id: row.id,
+    gardenId: row.garden_id,
+    createdAt: Number(row.created_at_ms),
+    updatedAt: Number(row.updated_at_ms),
+    deletedAt: row.deleted_at_ms != null ? Number(row.deleted_at_ms) : null,
+  }
+}
+
+async function upsertInChunks(table, rows, onConflict) {
+  const SIZE = 100
+  for (let i = 0; i < rows.length; i += SIZE) {
+    const chunk = rows.slice(i, i + SIZE)
+    const { error } = await supabase.from(table).upsert(chunk, { onConflict })
+    if (error) throw error
+  }
+}
+
+let inFlight = null
+
+export async function syncWithCloud(user) {
+  if (!supabase || !user) return { ok: false, skipped: true }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, offline: true }
+  if (inFlight) return inFlight
+
+  inFlight = (async () => {
+    const ownerId = user.id
+    const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'ผู้ใช้มีผล'
+    const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || null
+
+    // 1. Ensure profile exists
+    await supabase.from('profiles').upsert({
+      id: ownerId,
+      display_name: displayName,
+      avatar_url: avatarUrl,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'id' })
+
+    // 2. Fetch cloud gardens & records for this user
+    const [{ data: remoteGardenRows, error: gErr }, { data: remoteRecRows, error: rErr }] = await Promise.all([
+      supabase.from('gardens').select('*').eq('owner_id', ownerId),
+      supabase.from('garden_records').select('*').eq('owner_id', ownerId),
+    ])
+    if (gErr) throw gErr
+    if (rErr) throw rErr
+
+    const remoteGardens = (remoteGardenRows || []).map(fromCloudGarden)
+    const remoteByCol = Object.fromEntries(SYNC_COLLECTIONS.map((c) => [c, []]))
+    for (const r of remoteRecRows || []) {
+      if (remoteByCol[r.collection]) remoteByCol[r.collection].push(fromCloudRecord(r))
+    }
+
+    // 3. Read local state
+    const localGardens = await db.gardens.toArray()
+    const localByCol = {}
+    let localUserItemCount = 0
+    for (const c of SYNC_COLLECTIONS) {
+      const rows = await db[c].toArray()
+      localByCol[c] = rows
+      if (USER_DATA_COLLECTIONS.includes(c)) {
+        localUserItemCount += rows.filter((r) => !r.deletedAt).length
+      }
+    }
+
+    const strategy = chooseSyncStrategy({ localGardens, remoteGardens, localUserItemCount })
+    let switchedGardenId = null
+
+    if (strategy.mode === 'adopt-remote') {
+      // Fresh device logging into an existing account → replace empty seed with cloud data
+      await db.transaction('rw', [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c])], async () => {
+        await db.gardens.clear()
+        if (remoteGardens.length) await db.gardens.bulkPut(remoteGardens)
+        for (const c of SYNC_COLLECTIONS) {
+          await db[c].clear()
+          if (remoteByCol[c].length) await db[c].bulkPut(remoteByCol[c])
+        }
+      })
+      switchedGardenId = strategy.targetGardenId
+    } else {
+      // Bidirectional Last-Write-Wins merge
+      const gMerge = mergeRecords(localGardens, remoteGardens)
+      const colMerges = {}
+      for (const c of SYNC_COLLECTIONS) {
+        colMerges[c] = mergeRecords(localByCol[c], remoteByCol[c])
+      }
+
+      // Apply cloud updates to local Dexie first
+      const anyLocalPut = gMerge.toPutLocal.length > 0 || SYNC_COLLECTIONS.some((c) => colMerges[c].toPutLocal.length > 0)
+      if (anyLocalPut) {
+        await db.transaction('rw', [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c])], async () => {
+          if (gMerge.toPutLocal.length) await db.gardens.bulkPut(gMerge.toPutLocal)
+          for (const c of SYNC_COLLECTIONS) {
+            if (colMerges[c].toPutLocal.length) await db[c].bulkPut(colMerges[c].toPutLocal)
+          }
+        })
+      }
+
+      // Push local gardens to cloud first (FK parent)
+      if (gMerge.toPushRemote.length) {
+        await upsertInChunks('gardens', gMerge.toPushRemote.map((g) => toCloudGarden(g, ownerId)), 'id')
+        await upsertInChunks('garden_members', gMerge.toPushRemote.map((g) => ({
+          garden_id: g.id,
+          user_id: ownerId,
+          role: 'owner',
+        })), 'garden_id,user_id')
+      }
+
+      // Push local records across all collections in batches
+      const toPushCloud = []
+      for (const c of SYNC_COLLECTIONS) {
+        for (const row of colMerges[c].toPushRemote) {
+          if (row.gardenId) toPushCloud.push(await toCloudRecord(c, row, ownerId))
+        }
+      }
+      if (toPushCloud.length) {
+        await upsertInChunks('garden_records', toPushCloud, 'id')
+      }
+
+      if (strategy.targetGardenId && !localGardens.some((g) => g.id === strategy.targetGardenId && !g.deletedAt)) {
+        switchedGardenId = strategy.targetGardenId
+      }
+    }
+
+    // 4. Sync lightweight user settings
+    const { data: remoteSettings } = await supabase.from('user_settings').select('*').eq('user_id', ownerId)
+    const remoteSetMap = new Map((remoteSettings || []).map((s) => [s.key, s]))
+    const settingsToPush = []
+    for (const key of SYNC_SETTINGS) {
+      const localRow = await db.settings.get(key)
+      const remoteRow = remoteSetMap.get(key)
+      if (localRow && !remoteRow) {
+        settingsToPush.push({ user_id: ownerId, key, value: localRow.value, updated_at: new Date().toISOString() })
+      } else if (!localRow && remoteRow) {
+        await db.settings.put({ key, value: remoteRow.value })
+      }
+    }
+    if (settingsToPush.length) {
+      await upsertInChunks('user_settings', settingsToPush, 'user_id,key')
+    }
+
+    const syncedAt = Date.now()
+    await setSetting('lastSyncAt', syncedAt)
+    return { ok: true, syncedAt, switchedGardenId }
+  })()
+
+  try {
+    return await inFlight
+  } finally {
+    inFlight = null
+  }
+}

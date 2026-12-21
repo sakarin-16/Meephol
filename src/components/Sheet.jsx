@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react'
+import Icon from './Icon.jsx'
+
+export default function Sheet({ title, onClose, children, footer, wide }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [onClose])
+  // ลากแถบหัวลงเพื่อปิด (มือถือ/แท็บเล็ต จอคอมเป็นกล่องกลางจอ ไม่ต้องลาก)
+  const sheet = useRef(null)
+  const drag = useRef(null)
+  const onDown = (e) => {
+    if (e.target.closest('button') || window.matchMedia('(min-width: 960px)').matches) return
+    drag.current = { y: e.clientY, dy: 0 }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    sheet.current.style.transition = 'none'
+  }
+  const onMove = (e) => {
+    if (!drag.current) return
+    drag.current.dy = Math.max(0, e.clientY - drag.current.y)
+    sheet.current.style.transform = `translateY(${drag.current.dy}px)`
+  }
+  const onUp = () => {
+    if (!drag.current) return
+    const { dy } = drag.current
+    drag.current = null
+    const el = sheet.current
+    el.style.transition = 'transform .28s cubic-bezier(.2, .9, .3, 1)'
+    if (dy > 110) {
+      el.style.transform = 'translateY(100%)'
+      setTimeout(() => onClose?.(), 180)
+    } else el.style.transform = ''
+  }
+  return (
+    <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="sheet-scrim" onClick={onClose} />
+      <div ref={sheet} className={`sheet ${wide ? 'wide' : ''}`}>
+        <div className="sheet-drag" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <div className="sheet-grip" />
+          <div className="sheet-head">
+            <h2>{title}</h2>
+            <button className="icon-btn" onClick={onClose} aria-label="ปิด"><Icon name="close" /></button>
+          </div>
+        </div>
+        <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-foot">{footer}</div>}
+      </div>
+    </div>
+  )
+}

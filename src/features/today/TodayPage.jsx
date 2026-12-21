@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db.js'
+import { useActivityTypes, usePlots, useProducts } from '../../db/hooks.js'
+import { money, thaiDate, todayLocal } from '../../lib/format.js'
+import Icon from '../../components/Icon.jsx'
+import ActivityRow from './ActivityRow.jsx'
+import { useSummaries } from './useSummaries.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+
+const DAY = 24 * 60 * 60 * 1000
+const weekday = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long' })
+const TINT_CLS = ['ico-water', 'ico-leaf', 'ico-cream', 'ico-warm']
+
+export default function TodayPage() {
+  const types = useActivityTypes()
+  const summaries = useSummaries()
+  const plots = usePlots()
+  const products = useProducts()
+  const auth = useAuth()
+  const [hideGuestBar, setHideGuestBar] = useState(() => sessionStorage.getItem('hideGuestBar') === '1')
+  const lastBackup = useLiveQuery(async () => (await db.settings.get('lastBackupAt'))?.value ?? null, [])
+  const today = todayLocal()
+  if (!types || !summaries) return <section className="page" />
+
+  const todays = summaries.filter((s) => s.activity.date === today)
+  const recent = summaries.filter((s) => s.activity.date !== today).slice(0, 5)
+  const todayCost = todays.reduce((s, x) => s + x.cost, 0)
+  const hasData = summaries.length > 0 || (plots?.length || 0) > 0 || (products?.length || 0) > 0
+  const cloudProtected = Boolean(auth?.user && auth?.lastSyncAt && Date.now() - auth.lastSyncAt < 7 * DAY)
+  const needBackup = hasData && !cloudProtected && lastBackup !== undefined && (!lastBackup || Date.now() - lastBackup > 7 * DAY)
+  const showGuestBar = Boolean(auth?.cloudEnabled && !auth.loading && !auth.user && !hideGuestBar)
+  const [big, small] = [types.slice(0, 4), types.slice(4)]
+
+  return (
+    <section className="page today-page">
+      <div className="today-banner">
+        <div className="today-hero">
+          <div className="grow">
+            <p className="muted today-wd">{weekday(today)}</p>
+            <h1>{thaiDate(today)}</h1>
+          </div>
+          <div className="today-meta">
+            {todayCost > 0 && <span className="cost-pill num">วันนี้ ฿{money(todayCost)}</span>}
+            <Link to="/calendar" className="btn cal-open" data-tour="today-calendar"><Icon name="calendar" size={19} />ปฏิทิน</Link>
+          </div>
+        </div>
+      </div>
+
+      {needBackup && (
+        <div className="backup-bar">
+          <span className="grow">ยังไม่ได้สำรองข้อมูลเกิน 7 วัน</span>
+          <Link to="/settings" className="btn btn-gold">สำรองเลย</Link>
+        </div>
+      )}
+
+      <div className="card quick-card" data-tour="today-types">
+        <div className="quick-head">
+          <h2 className="sub-h">บันทึกงานด่วน</h2>
+          <span className="small muted">แตะเพื่อจดงาน</span>
+        </div>
+        <div className="type-grid big">
+          {big.map((t, i) => (
+            <Link key={t.id} to={`/activity/new/${t.id}`} className="type-btn">
+              <span className={`type-ico ${TINT_CLS[i % TINT_CLS.length]}`} aria-hidden="true">{t.icon}</span>
+              <span className="type-label">{t.name}</span>
+            </Link>
+          ))}
+        </div>
+        {small.length > 0 && (
+          <div className="type-grid">
+            {small.map((t) => (
+              <Link key={t.id} to={`/activity/new/${t.id}`} className="type-btn sm">
+                <span className="type-ico" aria-hidden="true">{t.icon}</span>
+                <span className="type-label">{t.name}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showGuestBar && (
+        <div className="guest-bar">
+          <div className="grow">
+            <b>โหมดทดลองใช้ (ข้อมูลเก็บในเครื่องนี้)</b>
+            <span className="small muted">สมัครฟรีด้วย Google หรืออีเมลเพื่อสำรองขึ้นคลาวด์และใช้ข้ามเครื่อง</span>
+          </div>
+          <button type="button" className="btn btn-primary guest-cta" onClick={auth.openAuth}>สมัครฟรี</button>
+          <button type="button" className="guest-x" aria-label="ซ่อนแถบนี้" onClick={() => { sessionStorage.setItem('hideGuestBar', '1'); setHideGuestBar(true) }}>×</button>
+        </div>
+      )}
+
+      <div className="stack-8" data-tour="today-list">
+        <div className="row section-head">
+          <h2 className="sub-h grow">งานวันนี้{todays.length > 0 ? ` (${todays.length})` : ''}</h2>
+          {todayCost > 0 && <span className="small muted num">รวม ฿{money(todayCost)}</span>}
+        </div>
+        {todays.length === 0 ? (
+          <p className="muted small card empty-inline">ยังไม่ได้บันทึกงานวันนี้ กดปุ่มด้านบนได้เลย</p>
+        ) : (
+          <div className="card card-tight list">{todays.map((s) => <ActivityRow key={s.activity.id} s={s} />)}</div>
+        )}
+      </div>
+
+      {recent.length > 0 && (
+        <div className="stack-8">
+          <div className="row section-head">
+            <h2 className="sub-h grow">ก่อนหน้านี้</h2>
+            <Link to="/history" className="small link">ดูทั้งหมด ›</Link>
+          </div>
+          <div className="card card-tight list">
+            {recent.map((s) => (
+              <div key={s.activity.id} className="recent">
+                <span className="recent-date small muted">{thaiDate(s.activity.date)}</span>
+                <ActivityRow s={s} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {summaries.length > 0 && recent.length === 0 && (
+        <Link to="/history" className="btn"><Icon name="history" size={18} />ประวัติงานทั้งหมด</Link>
+      )}
+    </section>
+  )
+}

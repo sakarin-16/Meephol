@@ -1,0 +1,158 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db.js'
+import { onDbWrite } from '../../db/repo.js'
+import { supabase, isCloudEnabled } from '../../lib/supabase.js'
+import { syncWithCloud } from '../../lib/sync.js'
+
+const AuthContext = createContext(null)
+
+function friendlyAuthError(err) {
+  const msg = String(err?.message || err || '')
+  if (/invalid login credentials/i.test(msg)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'
+  if (/already registered|already been registered/i.test(msg)) return 'อีเมลนี้สมัครสมาชิกไว้แล้ว ลองสลับไปแท็บ “เข้าสู่ระบบ” ได้เลย'
+  if (/password.*6|at least 6/i.test(msg)) return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'
+  if (/invalid.*email|unable to validate email/i.test(msg)) return 'รูปแบบอีเมลไม่ถูกต้อง'
+  if (/email not confirmed/i.test(msg)) return 'กรุณายืนยันอีเมลในกล่องจดหมายก่อนเข้าสู่ระบบ'
+  if (/provider is not enabled|unsupported provider/i.test(msg)) {
+    return 'ยังไม่ได้เปิดใช้งาน Google Login ใน Supabase (ต้องเปิด Google Provider ในหน้าแดชบอร์ดก่อน หรือใช้อีเมลสมัครได้เลยตอนนี้)'
+  }
+  if (/rate limit|too many/i.test(msg)) return 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'
+  return msg || 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'
+}
+
+export function AuthProvider({ children, onGardenSwitch }) {
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(isCloudEnabled)
+  const [syncing, setSyncing] = useState(false)
+  const [syncError, setSyncError] = useState(null)
+  const [authOpen, setAuthOpen] = useState(false)
+  const lastSyncAt = useLiveQuery(async () => (await db.settings.get('lastSyncAt'))?.value ?? null, [])
+  const userRef = useRef(null)
+  userRef.current = user
+  const switchRef = useRef(onGardenSwitch)
+  switchRef.current = onGardenSwitch
+
+  const runSync = useCallback(async (u = userRef.current) => {
+    if (!supabase || !u) return { ok: false, skipped: true }
+    setSyncing(true)
+    setSyncError(null)
+    try {
+      const res = await syncWithCloud(u)
+      if (res?.switchedGardenId) switchRef.current?.(res.switchedGardenId)
+      return res
+    } catch (e) {
+      setSyncError(e?.message || 'ซิงก์ไม่สำเร็จ')
+      return { ok: false, error: e }
+    } finally {
+      setSyncing(false)
+    }
+  }, [])
+
+  // ฟังสถานะล็อกอินจาก Supabase Auth
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
+    let mounted = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return
+      const u = data?.session?.user ?? null
+      setUser(u)
+      setLoading(false)
+      if (u) runSync(u)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const u = session?.user ?? null
+      setUser(u)
+      setLoading(false)
+      if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        setAuthOpen(false)
+        runSync(u)
+      }
+    })
+    return () => {
+      mounted = false
+      sub?.subscription?.unsubscribe?.()
+    }
+  }, [runSync])
+
+  // ซิงก์อัตโนมัติแบบหน่วง 2 วินาทีหลังแก้ไขข้อมูล และเมื่อกลับมาออนไลน์
+  useEffect(() => {
+    if (!supabase) return
+    let timer = null
+    const unsubWrite = onDbWrite(() => {
+      if (!userRef.current || navigator.onLine === false) return
+      clearTimeout(timer)
+      timer = setTimeout(() => runSync(userRef.current), 2000)
+    })
+    const onOnline = () => { if (userRef.current) runSync(userRef.current) }
+    window.addEventListener('online', onOnline)
+    return () => {
+      clearTimeout(timer)
+      unsubWrite()
+      window.removeEventListener('online', onOnline)
+    }
+  }, [runSync])
+
+  const signInWithGoogle = async () => {
+    if (!supabase) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    })
+    if (error) throw new Error(friendlyAuthError(error))
+  }
+
+  const signInWithEmail = async (email, password) => {
+    if (!supabase) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase')
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) throw new Error(friendlyAuthError(error))
+    return data
+  }
+
+  const signUpWithEmail = async (email, password, name) => {
+    if (!supabase) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase')
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: name?.trim() ? { full_name: name.trim() } : undefined,
+        emailRedirectTo: window.location.origin,
+      },
+    })
+    if (error) throw new Error(friendlyAuthError(error))
+    return data
+  }
+
+  const signOut = async () => {
+    if (!supabase) return
+    await supabase.auth.signOut()
+    setUser(null)
+    setSyncError(null)
+  }
+
+  const value = {
+    user,
+    loading,
+    syncing,
+    lastSyncAt,
+    syncError,
+    cloudEnabled: isCloudEnabled,
+    authOpen,
+    openAuth: () => setAuthOpen(true),
+    closeAuth: () => setAuthOpen(false),
+    signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+    signOut,
+    syncNow: () => runSync(userRef.current),
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  return useContext(AuthContext)
+}

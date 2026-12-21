@@ -1,0 +1,80 @@
+import ProductForm from './ProductForm.jsx'
+import PurchaseForm from './PurchaseForm.jsx'
+import AdjustForm from './AdjustForm.jsx'
+import { insert, update, softDelete } from '../../db/repo.js'
+import { useGardenId } from '../../GardenContext.js'
+import { useUi } from '../../components/ui.jsx'
+
+// ชีตฟอร์มของแท็บสต็อก ใช้ร่วมกันทั้งหน้ารายการและหน้ารายละเอียด
+// open: { kind: 'product' | 'buy' | 'adjust', initial?, productId? }
+export default function StockSheets({ open, setOpen, products, ledgers, onProductDeleted }) {
+  const gardenId = useGardenId()
+  const ui = useUi()
+  if (!open) return null
+  const close = () => setOpen(null)
+
+  const saveMove = async (data) => {
+    if (open.initial) await update('stockMoves', open.initial.id, data)
+    else await insert('stockMoves', { gardenId, ...data })
+    ui.toast(open.initial ? 'แก้ไขแล้ว' : 'บันทึกแล้ว')
+    close()
+  }
+  const deleteMove = async () => {
+    const ok = await ui.confirm({ title: 'ลบรายการนี้?', text: 'ยอดคงเหลือและราคาเฉลี่ยจะคำนวณใหม่', ok: 'ลบ', danger: true })
+    if (!ok) return
+    await softDelete('stockMoves', open.initial.id)
+    close()
+  }
+
+  if (open.kind === 'product') {
+    return (
+      <ProductForm
+        initial={open.initial}
+        defaultCategory={open.category}
+        onClose={close}
+        onSave={async (data) => {
+          if (open.initial) await update('products', open.initial.id, data)
+          else {
+            const p = await insert('products', { gardenId, ...data })
+            if (open.thenBuy) return setOpen({ kind: 'buy', productId: p.id })
+          }
+          close()
+        }}
+        onDelete={open.initial && (async () => {
+          const ok = await ui.confirm({ title: `ลบ "${open.initial.name}"?`, text: 'ประวัติการซื้อและการใช้เดิมยังคิดต้นทุนในรายงานตามเดิม', ok: 'ลบสินค้า', danger: true })
+          if (!ok) return
+          await softDelete('products', open.initial.id)
+          close()
+          onProductDeleted?.()
+        })}
+      />
+    )
+  }
+  if (open.kind === 'buy') {
+    return (
+      <PurchaseForm
+        products={products}
+        initial={open.initial}
+        productId={open.productId}
+        onClose={close}
+        onSave={saveMove}
+        onDelete={open.initial && deleteMove}
+        onNewProduct={() => setOpen({ kind: 'product', thenBuy: true })}
+      />
+    )
+  }
+  if (open.kind === 'adjust') {
+    return (
+      <AdjustForm
+        products={products}
+        ledgers={ledgers}
+        initial={open.initial}
+        productId={open.productId}
+        onClose={close}
+        onSave={saveMove}
+        onDelete={open.initial && deleteMove}
+      />
+    )
+  }
+  return null
+}

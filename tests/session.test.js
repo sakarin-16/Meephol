@@ -1,0 +1,34 @@
+import 'fake-indexeddb/auto'
+import { test, expect, beforeEach } from 'vitest'
+import { db, seedIfEmpty } from '../src/db/db.js'
+import { ensureOpenSession, patchSession, billSession } from '../src/features/weigh/session.js'
+
+let g
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  g = await seedIfEmpty()
+})
+
+async function sessionWithBasket() {
+  const id = await ensureOpenSession(g)
+  const s = await db.weighSessions.get(id)
+  await patchSession(id, { baskets: [{ id: 'b1', gradeId: s.grades[0].id, scaleKg: 25.5, tareKg: 3 }], grades: s.grades.map((x, i) => (i === 0 ? { ...x, pricePerKg: '150' } : x)) })
+  return db.weighSessions.get(id)
+}
+
+test('billing the same round twice (double tap) makes one bill', async () => {
+  const s = await sessionWithBasket()
+  const [a, b] = await Promise.all([billSession(s), billSession(s)])
+  expect(a).toBe(b)
+  expect(await db.bills.count()).toBe(1)
+})
+
+test('the bill uses what is saved, not a stale copy of the round', async () => {
+  const stale = await sessionWithBasket()
+  await patchSession(stale.id, { seller: 'สวนลุงมี' })
+  const billId = await billSession(stale)
+  const bill = await db.bills.get(billId)
+  expect(bill.snapshot.seller).toBe('สวนลุงมี')
+  expect(bill.totals.amount).toBe(3375)
+})
