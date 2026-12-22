@@ -5,13 +5,11 @@ import Icon from './components/Icon.jsx'
 import { TourProvider } from './features/tour/Tour.jsx'
 import { useAuth } from './features/auth/AuthContext.jsx'
 import AuthModal from './features/auth/AuthModal.jsx'
-import ProfileSheet from './features/auth/ProfileSheet.jsx'
 
 export default function App() {
   const { pathname } = useLocation()
   const fullBleed = pathname.startsWith('/plots')
   const auth = useAuth()
-  const [profileOpen, setProfileOpen] = useState(false)
   // เลื่อนลงจนหัวข้อใหญ่ของหน้าหายไปใต้แถบบน → แสดงชื่อหน้าเล็ก ๆ กลางแถบบน
   const [head, setHead] = useState({ scrolled: false, past: false, title: '' })
   useEffect(() => {
@@ -52,10 +50,10 @@ export default function App() {
           <div className="head-actions">
             {auth?.cloudEnabled && !auth.loading && (
               auth.user ? (
-                <button type="button" className="auth-pill signed" aria-label="แก้ไขโปรไฟล์" onClick={() => setProfileOpen(true)}>
+                <Link to="/settings" className="auth-pill signed" aria-label="บัญชีและการตั้งค่า">
                   <span className={`sync-dot ${auth.syncing ? 'spin' : ''}`} aria-hidden="true" />
                   {auth.avatarUrl ? <img src={auth.avatarUrl} alt="" className="auth-avatar-img" /> : <span>{userInitial}</span>}
-                </button>
+                </Link>
               ) : (
                 <button type="button" className="auth-pill" onClick={auth.openAuth}>
                   เข้าสู่ระบบ
@@ -70,7 +68,6 @@ export default function App() {
         </main>
         <BottomNav />
         <AuthModal />
-        {profileOpen && auth?.user && <ProfileSheet onClose={() => setProfileOpen(false)} />}
       </div>
     </TourProvider>
   )

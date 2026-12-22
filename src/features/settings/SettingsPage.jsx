@@ -114,13 +114,7 @@ export default function SettingsPage() {
                       : auth.syncError
                         ? `ซิงก์ไม่สำเร็จ: ${auth.syncError}`
                         : `ซิงก์ล่าสุด: ${auth.lastSyncAt ? thaiDate(ymd(new Date(auth.lastSyncAt))) : 'พร้อมซิงก์'}`}
-                    onClick={() => setProfileOpen(true)}
-                  />
-                  <Row
-                    icon="camera"
-                    tint="gold"
-                    title="เปลี่ยนชื่อและรูปโปรไฟล์"
-                    sub="แสดงบนโพสต์และคอมเมนต์ในชุมชน"
+                    value="แก้ไข"
                     onClick={() => setProfileOpen(true)}
                   />
                   <Row

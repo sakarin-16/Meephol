@@ -91,7 +91,6 @@ export default function ProfileSheet({ onClose }) {
           onChange={(e) => setName(e.target.value)}
           placeholder={auth?.isAdmin ? 'เช่น ผู้ดูแล (คุณต้อ)' : 'เช่น สวนลุงสมชาย'}
           maxLength={40}
-          autoFocus
         />
       </Field>
     </Sheet>

@@ -182,11 +182,13 @@ export function AuthProvider({ children, onGardenSwitch }) {
     if (!cleanName) throw new Error('กรุณาใส่ชื่อที่แสดง')
     const cleanAvatar = avatarUrl || null
 
+    const nowIso = new Date().toISOString()
     const { error } = await supabase.from('profiles').upsert({
       id: uid,
       display_name: cleanName,
       avatar_url: cleanAvatar,
-      updated_at: new Date().toISOString(),
+      customized_at: nowIso,
+      updated_at: nowIso,
     }, { onConflict: 'id' })
     if (error) throw error
 
