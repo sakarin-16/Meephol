@@ -13,11 +13,31 @@ const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice', 'productCategories']
 const ACCOUNT_SETTINGS = ['lastSyncAt', 'lastBackupAt', 'billLogo', 'productCategories', 'lastUserId']
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
 
+let syncEpoch = 0
+let inFlight = null
+
 /**
- * ล้างข้อมูลสวน/สต็อก/งาน/บิลในเครื่องทั้งหมด แล้วสร้างสวนเริ่มต้นว่าง ๆ สำหรับโหมดทดลอง (Guest)
- * คงไว้เฉพาะค่าธีมสว่าง/มืด
+ * ยกเลิกผลลัพธ์ของรอบซิงก์ที่กำลังค้างอยู่ในเครือข่าย (ใช้ตอนออกจากระบบหรือรีเซ็ตข้อมูลในเครื่อง)
+ * เพื่อกันไม่ให้คำตอบจากคลาวด์ที่มาถึงทีหลังเขียนข้อมูลเก่ากลับลง IndexedDB
  */
-export async function resetLocalDataForGuest() {
+export function invalidateSync() {
+  syncEpoch += 1
+  inFlight = null
+}
+
+/**
+ * ตรวจว่าในเครื่องมีร่องรอยข้อมูลที่เคยซิงก์จากบัญชีคลาวด์ค้างอยู่หรือไม่
+ * (รองรับทั้งรุ่นเก่าที่เก็บเฉพาะ lastSyncAt และรุ่นใหม่ที่เก็บ lastUserId)
+ */
+export async function hasStaleSyncedData() {
+  const [lastUserId, lastSyncAt] = await Promise.all([
+    getSetting('lastUserId', null),
+    getSetting('lastSyncAt', null),
+  ])
+  return Boolean(lastUserId || lastSyncAt)
+}
+
+async function clearLocalTablesForGuest() {
   const tables = [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c]), db.settings]
   await db.transaction('rw', tables, async () => {
     await db.gardens.clear()
@@ -25,6 +45,15 @@ export async function resetLocalDataForGuest() {
     for (const key of ACCOUNT_SETTINGS) await db.settings.delete(key)
   })
   return seedIfEmpty()
+}
+
+/**
+ * ล้างข้อมูลสวน/สต็อก/งาน/บิลในเครื่องทั้งหมด แล้วสร้างสวนเริ่มต้นว่าง ๆ สำหรับโหมดทดลอง (Guest)
+ * คงไว้เฉพาะค่าธีมสว่าง/มืด และยกเลิกรอบซิงก์ที่ค้างอยู่ทั้งหมด
+ */
+export async function resetLocalDataForGuest() {
+  invalidateSync()
+  return clearLocalTablesForGuest()
 }
 
 async function blobToDataUrl(blob) {
@@ -115,20 +144,23 @@ async function upsertInChunks(table, rows, onConflict) {
   }
 }
 
-let inFlight = null
-
 export async function syncWithCloud(user) {
   if (!supabase || !user) return { ok: false, skipped: true }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, offline: true }
   if (inFlight) return inFlight
 
-  inFlight = (async () => {
+  const myEpoch = syncEpoch
+  const isCancelled = () => myEpoch !== syncEpoch
+
+  const run = (async () => {
     const ownerId = user.id
     // กันข้อมูลปนข้ามบัญชี: ถ้าในเครื่องมีแคชของบัญชีอื่นค้างอยู่ ให้ล้างก่อนซิงก์บัญชีใหม่
     const prevUserId = await getSetting('lastUserId', null)
+    if (isCancelled()) return { ok: false, cancelled: true }
     let switchedGardenId = null
     if (prevUserId && prevUserId !== ownerId) {
-      switchedGardenId = await resetLocalDataForGuest()
+      switchedGardenId = await clearLocalTablesForGuest()
+      if (isCancelled()) return { ok: false, cancelled: true }
     }
 
     const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'ผู้ใช้มีผล'
@@ -141,12 +173,14 @@ export async function syncWithCloud(user) {
       avatar_url: avatarUrl,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'id', ignoreDuplicates: true })
+    if (isCancelled()) return { ok: false, cancelled: true }
 
     // 2. Fetch cloud gardens & records for this user
     const [{ data: remoteGardenRows, error: gErr }, { data: remoteRecRows, error: rErr }] = await Promise.all([
       supabase.from('gardens').select('*').eq('owner_id', ownerId),
       supabase.from('garden_records').select('*').eq('owner_id', ownerId),
     ])
+    if (isCancelled()) return { ok: false, cancelled: true }
     if (gErr) throw gErr
     if (rErr) throw rErr
 
@@ -167,12 +201,14 @@ export async function syncWithCloud(user) {
         localUserItemCount += rows.filter((r) => !r.deletedAt).length
       }
     }
+    if (isCancelled()) return { ok: false, cancelled: true }
 
     const strategy = chooseSyncStrategy({ localGardens, remoteGardens, localUserItemCount })
 
     if (strategy.mode === 'adopt-remote') {
       // Fresh device logging into an existing account → replace empty seed with cloud data
       await db.transaction('rw', [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c])], async () => {
+        if (isCancelled()) return
         await db.gardens.clear()
         if (remoteGardens.length) await db.gardens.bulkPut(remoteGardens)
         for (const c of SYNC_COLLECTIONS) {
@@ -180,6 +216,7 @@ export async function syncWithCloud(user) {
           if (remoteByCol[c].length) await db[c].bulkPut(remoteByCol[c])
         }
       })
+      if (isCancelled()) return { ok: false, cancelled: true }
       switchedGardenId = strategy.targetGardenId
     } else {
       // Bidirectional Last-Write-Wins merge
@@ -193,11 +230,13 @@ export async function syncWithCloud(user) {
       const anyLocalPut = gMerge.toPutLocal.length > 0 || SYNC_COLLECTIONS.some((c) => colMerges[c].toPutLocal.length > 0)
       if (anyLocalPut) {
         await db.transaction('rw', [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c])], async () => {
+          if (isCancelled()) return
           if (gMerge.toPutLocal.length) await db.gardens.bulkPut(gMerge.toPutLocal)
           for (const c of SYNC_COLLECTIONS) {
             if (colMerges[c].toPutLocal.length) await db[c].bulkPut(colMerges[c].toPutLocal)
           }
         })
+        if (isCancelled()) return { ok: false, cancelled: true }
       }
 
       // Push local gardens to cloud first (FK parent)
@@ -208,6 +247,7 @@ export async function syncWithCloud(user) {
           user_id: ownerId,
           role: 'owner',
         })), 'garden_id,user_id')
+        if (isCancelled()) return { ok: false, cancelled: true }
       }
 
       // Push local records across all collections in batches
@@ -219,6 +259,7 @@ export async function syncWithCloud(user) {
       }
       if (toPushCloud.length) {
         await upsertInChunks('garden_records', toPushCloud, 'id')
+        if (isCancelled()) return { ok: false, cancelled: true }
       }
 
       if (strategy.targetGardenId && !localGardens.some((g) => g.id === strategy.targetGardenId && !g.deletedAt)) {
@@ -228,6 +269,7 @@ export async function syncWithCloud(user) {
 
     // 4. Sync lightweight user settings
     const { data: remoteSettings } = await supabase.from('user_settings').select('*').eq('user_id', ownerId)
+    if (isCancelled()) return { ok: false, cancelled: true }
     const remoteSetMap = new Map((remoteSettings || []).map((s) => [s.key, s]))
     const settingsToPush = []
     for (const key of SYNC_SETTINGS) {
@@ -236,6 +278,7 @@ export async function syncWithCloud(user) {
       if (localRow && !remoteRow) {
         settingsToPush.push({ user_id: ownerId, key, value: localRow.value, updated_at: new Date().toISOString() })
       } else if (!localRow && remoteRow) {
+        if (isCancelled()) return { ok: false, cancelled: true }
         await db.settings.put({ key, value: remoteRow.value })
       }
     }
@@ -243,15 +286,17 @@ export async function syncWithCloud(user) {
       await upsertInChunks('user_settings', settingsToPush, 'user_id,key')
     }
 
+    if (isCancelled()) return { ok: false, cancelled: true }
     const syncedAt = Date.now()
     await setSetting('lastSyncAt', syncedAt)
     await setSetting('lastUserId', ownerId)
     return { ok: true, syncedAt, switchedGardenId }
   })()
 
+  inFlight = run
   try {
-    return await inFlight
+    return await run
   } finally {
-    inFlight = null
+    if (inFlight === run) inFlight = null
   }
 }

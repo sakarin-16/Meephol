@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db.js'
 import { onDbWrite } from '../../db/repo.js'
 import { supabase, isCloudEnabled } from '../../lib/supabase.js'
-import { resetLocalDataForGuest, syncWithCloud } from '../../lib/sync.js'
+import { hasStaleSyncedData, invalidateSync, resetLocalDataForGuest, syncWithCloud } from '../../lib/sync.js'
 import { checkIsAdmin } from '../../lib/community.js'
 
 const AuthContext = createContext(null)
@@ -28,6 +28,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
   const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(isCloudEnabled)
   const [syncing, setSyncing] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [syncError, setSyncError] = useState(null)
   const [authOpen, setAuthOpen] = useState(false)
   const lastSyncAt = useLiveQuery(async () => (await db.settings.get('lastSyncAt'))?.value ?? null, [])
@@ -35,13 +36,16 @@ export function AuthProvider({ children, onGardenSwitch }) {
   userRef.current = user
   const switchRef = useRef(onGardenSwitch)
   switchRef.current = onGardenSwitch
+  const signingOutRef = useRef(false)
+  const writeTimerRef = useRef(null)
 
   const runSync = useCallback(async (u = userRef.current) => {
-    if (!supabase || !u) return { ok: false, skipped: true }
+    if (!supabase || !u || signingOutRef.current) return { ok: false, skipped: true }
     setSyncing(true)
     setSyncError(null)
     try {
       const res = await syncWithCloud(u)
+      if (res?.cancelled || signingOutRef.current) return res
       if (res?.switchedGardenId) switchRef.current?.(res.switchedGardenId)
       return res
     } catch (e) {
@@ -50,6 +54,14 @@ export function AuthProvider({ children, onGardenSwitch }) {
     } finally {
       setSyncing(false)
     }
+  }, [])
+
+  const cleanupStaleLocalData = useCallback(async ({ force = false } = {}) => {
+    if (signingOutRef.current || userRef.current) return
+    if (!force && !(await hasStaleSyncedData())) return
+    if (signingOutRef.current || userRef.current) return
+    const freshGardenId = await resetLocalDataForGuest()
+    if (!userRef.current) switchRef.current?.(freshGardenId)
   }, [])
 
   const loadProfile = useCallback(async (u) => {
@@ -78,43 +90,56 @@ export function AuthProvider({ children, onGardenSwitch }) {
       checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
       loadProfile(u).then((p) => mounted && setProfile(p))
     }
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) return
       const u = data?.session?.user ?? null
+      userRef.current = u
       setUser(u)
       setLoading(false)
       hydrateUser(u)
-      if (u) runSync(u)
+      if (u) {
+        runSync(u)
+      } else if (!error) {
+        // ไม่มี session ค้าง (เช่น ออกจากระบบจากรุ่นเก่า หรือออกจากอีกแท็บ)
+        // ถ้ายังมีแคชข้อมูลที่เคยซิงก์กับบัญชีค้างอยู่ในเครื่อง ให้ล้างออกเป็นสวนทดลองว่างทันที
+        cleanupStaleLocalData()
+      }
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const prevUser = userRef.current
       const u = session?.user ?? null
+      userRef.current = u
       setUser(u)
       setLoading(false)
       hydrateUser(u)
       if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         setAuthOpen(false)
-        runSync(u)
+        if (!signingOutRef.current) runSync(u)
+      } else if (event === 'SIGNED_OUT' && !signingOutRef.current) {
+        cleanupStaleLocalData({ force: Boolean(prevUser) })
       }
     })
     return () => {
       mounted = false
       sub?.subscription?.unsubscribe?.()
     }
-  }, [runSync, loadProfile])
+  }, [runSync, loadProfile, cleanupStaleLocalData])
 
   // ซิงก์อัตโนมัติแบบหน่วง 2 วินาทีหลังแก้ไขข้อมูล และเมื่อกลับมาออนไลน์
   useEffect(() => {
     if (!supabase) return
-    let timer = null
     const unsubWrite = onDbWrite(() => {
-      if (!userRef.current || navigator.onLine === false) return
-      clearTimeout(timer)
-      timer = setTimeout(() => runSync(userRef.current), 2000)
+      if (!userRef.current || signingOutRef.current || navigator.onLine === false) return
+      clearTimeout(writeTimerRef.current)
+      writeTimerRef.current = setTimeout(() => {
+        if (userRef.current && !signingOutRef.current) runSync(userRef.current)
+      }, 2000)
     })
-    const onOnline = () => { if (userRef.current) runSync(userRef.current) }
+    const onOnline = () => { if (userRef.current && !signingOutRef.current) runSync(userRef.current) }
     window.addEventListener('online', onOnline)
     return () => {
-      clearTimeout(timer)
+      clearTimeout(writeTimerRef.current)
+      writeTimerRef.current = null
       unsubWrite()
       window.removeEventListener('online', onOnline)
     }
@@ -179,23 +204,45 @@ export function AuthProvider({ children, onGardenSwitch }) {
   }
 
   const signOut = async () => {
-    if (!supabase) return
-    // ซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนออกจากระบบ (ถ้าออนไลน์) เพื่อไม่ให้ข้อมูลหาย
-    if (userRef.current && navigator.onLine !== false) {
-      try {
-        await runSync(userRef.current)
-      } catch {
-        // ดำเนินการออกจากระบบต่อแม้ซิงก์มีปัญหา
+    if (!supabase || signingOutRef.current) return
+    signingOutRef.current = true
+    setSigningOut(true)
+    clearTimeout(writeTimerRef.current)
+    writeTimerRef.current = null
+    const closingUser = userRef.current
+    try {
+      // ซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนออกจากระบบ (ถ้าออนไลน์) เพื่อไม่ให้ข้อมูลหาย
+      if (closingUser && navigator.onLine !== false) {
+        setSyncing(true)
+        try {
+          await syncWithCloud(closingUser)
+        } catch {
+          // ดำเนินการออกจากระบบต่อแม้ซิงก์มีปัญหา
+        } finally {
+          setSyncing(false)
+        }
       }
+      // ตัดขาด sync ที่อาจค้างอยู่ทันที เพื่อกันไม่ให้เขียนข้อมูลเก่ากลับลงเครื่องหลังล้างข้อมูล
+      userRef.current = null
+      clearTimeout(writeTimerRef.current)
+      writeTimerRef.current = null
+      invalidateSync()
+      try {
+        await supabase.auth.signOut()
+      } catch {
+        // ดำเนินการล้างข้อมูลบนเครื่องต่อแม้คำขอออกจากระบบฝั่งเครือข่ายมีปัญหา
+      }
+      setUser(null)
+      setProfile(null)
+      setIsAdmin(false)
+      setSyncError(null)
+      // ล้างข้อมูลในเครื่องและสร้างสวนทดลองว่างใหม่ทันที (กันข้อมูลค้างและกันปนข้ามบัญชี)
+      const freshGardenId = await resetLocalDataForGuest()
+      switchRef.current?.(freshGardenId)
+    } finally {
+      signingOutRef.current = false
+      setSigningOut(false)
     }
-    await supabase.auth.signOut()
-    setUser(null)
-    setProfile(null)
-    setIsAdmin(false)
-    setSyncError(null)
-    // ล้างข้อมูลในเครื่องและสร้างสวนทดลองว่างใหม่ทันที (กันข้อมูลค้างและกันปนข้ามบัญชี)
-    const freshGardenId = await resetLocalDataForGuest()
-    switchRef.current?.(freshGardenId)
   }
 
   const displayName = profile?.display_name?.trim()
@@ -213,6 +260,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
     isAdmin,
     loading,
     syncing,
+    signingOut,
     lastSyncAt,
     syncError,
     cloudEnabled: isCloudEnabled,

@@ -135,9 +135,10 @@ export default function SettingsPage() {
                   <Row
                     icon="undo"
                     tint="gray"
-                    title="ออกจากระบบ"
+                    title={auth.signingOut ? 'กำลังออกจากระบบ...' : 'ออกจากระบบ'}
                     danger
                     onClick={async () => {
+                      if (auth.signingOut) return
                       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
                       const ok = await ui.confirm({
                         title: 'ออกจากระบบ?',
@@ -166,7 +167,7 @@ export default function SettingsPage() {
           )}
           <Group title="สวน">
             <Row icon="🌳" tint="soft" title="ชื่อสวน" chevron={false}>
-              <input className="set-input" defaultValue={garden.name} aria-label="ชื่อสวน"
+              <input key={gardenId} className="set-input" defaultValue={garden.name} aria-label="ชื่อสวน"
                 onBlur={(e) => e.target.value.trim() && db.gardens.update(gardenId, { name: e.target.value.trim(), updatedAt: Date.now() })} />
             </Row>
           </Group>
