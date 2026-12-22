@@ -1,151 +1,143 @@
-# มีผล (MeePhon)
+# มีผล (MeePhol / MeePhon)
 
-สมุดบันทึกสวนสำหรับชาวสวนผลไม้ ใช้บนมือถือเครื่องเดียว ข้อมูลอยู่ในเครื่อง ใช้ได้แม้ไม่มีเน็ต
-เป็นเว็บแอป (PWA) ติดตั้งลงหน้าจอโทรศัพท์ได้เมื่อเปิดผ่าน https
+สมุดบันทึกสวนสำหรับชาวสวนผลไม้ไทย ใช้งานออฟไลน์ในสวนได้ 100% (PWA ติดตั้งลงหน้าจอโฮมมือถือได้) พร้อมระบบสมัครสมาชิกฟรี (Google / อีเมล) เพื่อซิงก์ข้อมูลข้ามเครื่อง ชั่งผลผลิตดูพร้อมกัน 2 จอแบบเรียลไทม์ และชุมชนชาวสวนสำหรับพูดคุยและลงประกาศ
 
-เอกสารนี้เขียนไว้สำหรับคนที่รับโปรเจกต์ไปทำต่อ อ่านจบแล้วควรรันแอป แก้โค้ด และเอาขึ้นเว็บได้เอง
+- **เว็บจริง (HTTPS):** `https://meephol.toktor16.workers.dev`
+- **GitHub Repository:** `https://github.com/sakarin-16/Meephol`
+- **Supabase Project:** `meephon` (Ref: `uepbehynfqhdvdkulvdg`, Org: `MeePhol`, Region: `ap-southeast-1` Singapore)
+- **Cloudflare Deployment:** Cloudflare Workers Static Assets (`wrangler.jsonc` → `dist/`)
+- **รุ่นปัจจุบัน:** `0.6.2` (ประทับรหัสวัน-เวลาบิลด์ตามเวลาไทยอัตโนมัติใน `vite.config.js`)
 
 ---
 
-## ทำอะไรได้บ้าง (เวอร์ชัน 0.4.0)
+## ฟีเจอร์ทั้งหมดที่มีแล้ว (v0.6.2)
 
-| แท็บ | สิ่งที่ทำได้ |
+| ส่วน | สิ่งที่ทำได้ |
 |---|---|
-| **วันนี้** | บันทึกงาน (รดน้ำ ใส่ปุ๋ย พ่นยา …) เลือกแปลง ใส่ปุ๋ย/ยาที่ใช้ แล้วตัดสต็อกให้อัตโนมัติ แนบรูปได้ · ประวัติงาน · ปฏิทินรายปี/เดือน/วัน |
-| **แปลง** | วาดขอบแปลงบนภาพดาวเทียม คิดพื้นที่เป็นไร่-งาน-ตร.วา · ค้นหาด้วยชื่อสถานที่หรือวางพิกัด |
-| **สต็อก** | สินค้า (หน่วย กก. / กรัม / ลิตร / มล.) ซื้อเข้า ปรับยอด คิดต้นทุนแบบราคาเฉลี่ยเคลื่อนที่ แก้ย้อนหลังแล้วคำนวณใหม่ทั้งหมด |
-| **รายงาน** | ต้นทุนต่อแปลง บาท/ไร่ รายเดือน ราคาซื้อแต่ละครั้ง จำนวนงาน |
-| **ชั่ง** | ชั่งผลผลิต หักเข่ง แยกเกรด สรุปยอด ออกบิล · บิลเป็น PDF หรือรูปภาพ · เปลี่ยนโลโก้หัวบิลได้ · แยกขาดจากส่วนอื่น |
-| **ตั้งค่า** | ชื่อสวน สำรอง/กู้คืนเป็นไฟล์ JSON ประเภทงาน โหมดมืด หน้าตาแบบ iOS/แบบเดิม คู่มือแต่ละหน้า ติดตั้งแอป ติดต่อผู้ดูแล |
-
-หน้าตา: ค่าเริ่มต้นคือแบบ iOS (แถบเมนูลอยด้านล่าง หัวข้อใหญ่ แผ่นเลื่อนขึ้นจากล่าง) · จอกว้างตั้งแต่ 960px เป็นเมนูด้านข้าง
+| **วันนี้** | บันทึกงานประจำวัน (รดน้ำ ใส่ปุ๋ย พ่นยา …) เลือกแปลง ตัดสต็อกอัตโนมัติ แนบรูปได้ · ประวัติงาน · ปฏิทินรายปี/เดือน/วัน · แถบวิวสวนทุเรียน · แถบประกาศจากผู้ดูแล (เมื่อมีประกาศปักหมุด) · แถบแนะนำสมัครฟรีในโหมดทดลอง |
+| **แปลง** | วาดขอบแปลงบนภาพดาวเทียม Esri World Imagery คิดพื้นที่เป็นไร่-งาน-ตร.วา · ค้นหาด้วยชื่อสถานที่หรือวางพิกัด · แก้ปัญหาซูมใกล้แล้วขึ้นช่องเทาแล้ว |
+| **สต็อก** | สินค้า (หน่วย กก. / กรัม / ลิตร / มล.) · **เพิ่มหมวดสินค้าเองได้** (`+ เพิ่มหมวด` นอกจาก ปุ๋ย / ยาและสารเคมี / อื่น ๆ) · **ถ่ายรูป/เลือกรูปสินค้า** (ย่ออัตโนมัติ ≤640px, ดูรูปเต็มจอได้) · ซื้อเข้า ปรับยอด คิดต้นทุนราคาเฉลี่ยเคลื่อนที่และคำนวณย้อนหลังใหม่ทั้งหมด |
+| **รายงาน** | ต้นทุนต่อแปลง บาท/ไร่ รายเดือน (รองรับหมวดสินค้าที่เพิ่มเองด้วย) ประวัติราคาซื้อ จำนวนครั้งของงาน |
+| **ชั่ง** | ชั่งผลผลิต หักเข่ง แยกเกรด กรอบตัวเลขพื้นหลังสวนทุเรียน ออกบิล PDF/รูปภาพ เปลี่ยนโลโก้หัวบิลได้ · **ชั่งดูพร้อมกัน 2 จอแบบเรียลไทม์ (`/weigh/live/:code`)** ผ่าน Supabase Realtime พร้อม QR Code + รหัสห้อง 6 หลัก + นับจำนวนผู้ชม + เสียงอ่านภาษาไทย (คู่ค้าดูได้ทันทีไม่ต้องสมัคร) |
+| **ชุมชนชาวสวน (`/posts`)** | ปุ่ม `โพสต์` บนแถบหัว (และแถบข้างบนจอคอม) · ผู้เยี่ยมชมอ่านประกาศ กระทู้ และคอมเมนต์ได้ทันที · เข้าสู่ระบบเพื่อตั้งโพสต์ แนบรูป กดถูกใจ และคอมเมนต์ · **สิทธิ์แอดมิน** สำหรับ `toktor16@gmail.com` ลงหมวด `ประกาศ`, ปักหมุดไว้บนสุด และลบโพสต์/คอมเมนต์ได้ |
+| **บัญชี & โปรไฟล์** | ลองใช้ก่อนได้เลย (Guest-First) · เข้าสู่ระบบด้วย **Google (Gmail)** หรือ **อีเมล/รหัสผ่าน** · ซิงก์ข้อมูลออฟไลน์ขึ้นคลาวด์อัตโนมัติ (Last-Write-Wins) · **แก้ไขชื่อที่แสดงและรูปโปรไฟล์** (อัปเดตทั้งโพสต์/คอมเมนต์เดิมทันที) · ออกจากระบบจะซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนแล้วล้างแคชในเครื่องสะอาด (กันข้อมูลค้างและกันปนข้ามบัญชี) |
+| **ตั้งค่า & PWA** | โหมดสว่าง/มืด · ชื่อสวน · สำรอง/กู้คืน JSON · ประเภทงาน · คู่มือทีละขั้น · ปุ่ม **ตรวจหาอัปเดตเวอร์ชันใหม่** + ระบบอัปเดต PWA อัตโนมัติบน iPhone (`public/_headers` + `pwaUpdate.js`) · ปุ่ม **แอดไลน์ติดต่อผู้ดูแล** ขนาดใหญ่ (`https://line.me/ti/p/Nm1LJdqUxF`) |
 
 ---
 
-## เริ่มต้น
+## ระบบดีไซน์ (Crisp Field — แบบ A)
 
-ต้องมี **Node.js 22 ขึ้นไป** (Vite 8 ต้องการ 20.19+ หรือ 22.12+)
+- **ลบสวิตช์สลับหน้าตา iOS / แบบเดิมออกถาวร** เหลือหน้าตาโมเดิร์นชุดเดียวทั้งแอป (มือถือ `<960px` เป็นแถบเมนูล่างติดขอบ 5 แท็บ + แถบหัวโปร่งแสง · จอคอม `≥960px` เป็นเมนูแถบซ้าย)
+- **สีแบรนด์จาก `design/brand/brand-profile.webp`:**
+  - เขียวป่า `#163D18` · เขียวใบไม้ `#83B928` · ทองทุเรียน `#B58A35` · ครีมแบรนด์ `#FAF3E5`
+  - พื้นหลังขาวอมเทาคลีน `#F5F7F3` · การ์ดขาว `#FFFFFF` ขอบบางคมชัด · โหมดมืด `#0E1510` / `#162019`
+- **ฟอนต์:** `@fontsource/noto-sans-thai` (400–800) ฝังออฟไลน์ในแอป พร้อม `tabular-nums`
+- **ภาพประกอบออฟไลน์:** `public/art/today-orchard.jpg` (วิวสวนหน้าวันนี้) และ `public/art/weigh-orchard.jpg` (พื้นหลังกรอบตัวเลขหน้าชั่ง)
+- **หลัก UX/UI:** ออกแบบเพื่อชาวสวนและผู้สูงอายุ ปุ่มหลัก ≥48px มีคำไทยคู่ไอคอนชัดเจน คอนทราสต์สูงกลางแดด
+
+---
+
+## คำสั่งพัฒนา
+
+ต้องมี **Node.js 22 ขึ้นไป**
 
 ```bash
 npm install
 npm run dev              # เปิด http://localhost:5173
-npm run dev -- --host    # เปิดให้โทรศัพท์ใน Wi-Fi เดียวกันเข้าได้ (ดูที่อยู่ Network ในหน้าจอ)
-npm test                 # เทสต์ทั้งหมด (Vitest) ตอนส่งต่อผ่าน 108/108
-npm run build            # ได้โฟลเดอร์ dist/ พร้อมเอาขึ้นเว็บ
-npm run preview          # ลองไฟล์ที่ build แล้ว
+npm run dev -- --host    # เปิดให้มือถือใน Wi-Fi เดียวกันเข้าได้
+npm test                 # รันชุดเทสต์ Vitest (tests/*.test.js)
+npm run build            # บิลด์ dist/ พร้อม Service Worker (PWA)
+npm run preview          # ทดสอบไฟล์ที่ build แล้ว
 ```
 
-ข้อควรรู้เมื่อเปิดผ่าน Wi-Fi (http ไม่ใช่ https): เบราว์เซอร์จะปิด GPS ปุ่มแชร์ คัดลอกลิงก์ และการติดตั้งแอป ส่วนอื่นใช้ได้ปกติ
-(`src/lib/uuid.js` มีไว้เพราะ `crypto.randomUUID` ไม่มีใน http)
-
 ---
 
-## เทคโนโลยี
-
-- **React 19 + React Router 8** หน้าจอทั้งหมด (JSX ธรรมดา ไม่ใช้ TypeScript)
-- **Vite 8** + **vite-plugin-pwa** build และทำให้ใช้ออฟไลน์ได้
-- **Dexie 4** (IndexedDB) เก็บข้อมูลในเครื่อง · `useLiveQuery` ทำให้หน้าจออัปเดตเองเมื่อข้อมูลเปลี่ยน
-- **Leaflet + Leaflet-Geoman** แผนที่และการวาดแปลง · **@turf/area** คิดพื้นที่
-- **html-to-image + jsPDF** ทำบิลเป็นรูปและ PDF
-- **Vitest** เทสต์ (สภาพแวดล้อม node, ใช้ fake-indexeddb แทนฐานข้อมูลจริง)
-- ฟอนต์ Sarabun ฝังมากับแอป (`@fontsource/sarabun`) · CSS เขียนเองไฟล์เดียว ไม่ใช้ framework
-
-ไม่มีเซิร์ฟเวอร์หลังบ้าน ไม่มีบัญชีผู้ใช้ ไม่มีรหัสลับ (API key) ใด ๆ
-
----
-
-## โครงสร้างโฟลเดอร์
+## โครงสร้างโฟลเดอร์สำคัญ
 
 ```
 src/
-  main.jsx, App.jsx, routes.jsx   จุดเริ่มแอป เส้นทางหน้า หัวหน้าจอ
-  config.js                        ค่าที่ปรับบ่อย: แหล่งภาพดาวเทียม จุดกลางแผนที่ ช่องทางติดต่อผู้ดูแล
-  styles.css                       หน้าตาทั้งหมด (สีแบรนด์อยู่ใน :root, แบบ iOS อยู่ใต้ [data-ui='ios'])
-  theme.js                         โหมดมืด/สว่าง และสลับหน้าตา iOS/แบบเดิม
+  main.jsx, App.jsx, routes.jsx   จุดเริ่มแอป แถบหัว (ปุ่มโพสต์ + โปรไฟล์) เส้นทางหน้า
+  config.js                       แหล่งแผนที่, APP_VERSION + APP_BUILD อัตโนมัติ, ลิงก์ LINE ผู้ดูแล
+  styles.css                      ระบบดีไซน์ Crisp Field ทั้งหมด (Light / Dark / Desktop)
+  theme.js                        สลับโหมดมืด/สว่าง และสี meta theme-color
   db/
-    db.js                          ตารางในฐานข้อมูล และข้อมูลเริ่มต้น
-    repo.js                        ฟังก์ชันบันทึก/แก้/ลบ (ทุกการเขียนผ่านที่นี่)
-    hooks.js                       hook อ่านข้อมูลให้หน้าจอ
-  lib/                             ตรรกะล้วน ไม่มีหน้าจอ มีเทสต์ครบ
-    stock.js, costs.js, allocate.js  สต็อก ราคาเฉลี่ย ต้นทุนต่อแปลง
-    weigh.js                       คำนวณการชั่ง หักเข่ง แยกเกรด
-    area.js, coords.js, geocode.js   พื้นที่ พิกัด ค้นหาสถานที่
-    imagery.js                     เลือกระดับซูมที่มีภาพดาวเทียมจริง
-    backup.js                      สำรอง/กู้คืน JSON
-    calendar.js, format.js, share.js, logo.js, uuid.js, install.js
-  components/                      ชิ้นส่วนใช้ซ้ำ: Sheet (แผ่นเลื่อน), Icon, ios.jsx (Group/Row/Switch), BottomNav
-  features/                        แต่ละแท็บ: today/ plots/ stock/ reports/ weigh/ settings/ tour/
-  map/                             ตั้งค่า Leaflet
-tests/                             เทสต์ของ lib/ และ db (ชื่อไฟล์ตรงกับสิ่งที่ทดสอบ)
-public/                            ไอคอนแอป โลโก้ (brand/) และ _redirects สำหรับ Cloudflare Pages
-design/                            ไฟล์ต้นฉบับแบรนด์และไอคอน
-docs/design.md                     เอกสารออกแบบ: เหตุผล เป้าหมาย สิ่งที่ห้ามเกิด (ควรอ่านก่อนแก้)
-docs/superpowers/plans/            แผนการสร้างเวอร์ชันแรก
+    db.js                         ตาราง IndexedDB (Dexie) ชื่อ meephon
+    repo.js                       ฟังก์ชันเขียนข้อมูล + ตัวแจ้งเตือน auto-sync (onDbWrite)
+    hooks.js                      React hooks อ่านข้อมูลสดจาก Dexie
+  lib/
+    supabase.js                   Supabase client (อ่านจาก VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY)
+    sync.js, syncMerge.js         ซิงก์ออฟไลน์-คลาวด์ (LWW) + resetLocalDataForGuest() ตอนออกจากระบบ
+    liveWeigh.js                  รหัสห้อง 6 หลัก และ payload ชั่งสด 2 จอ
+    community.js                  API โพสต์/ประกาศ/คอมเมนต์/ถูกใจ/เช็กสิทธิ์แอดมิน
+    productPhoto.js               ย่อรูปสินค้า (≤640px) และครอปรูปโปรไฟล์สี่เหลี่ยม (240×240)
+    pwaUpdate.js                  ตรวจหาอัปเดต Service Worker อัตโนมัติบน iOS/Android
+    stock.js, costs.js, allocate.js, weigh.js, area.js, coords.js, geocode.js, imagery.js, backup.js, calendar.js, format.js, share.js, logo.js, uuid.js, install.js
+  components/                     ListGroup (Group/Row/Switch), Sheet, Icon, BottomNav, ui, DateField, BlobImg
+  features/
+    auth/                         AuthContext, AuthModal (Google + Email), ProfileSheet
+    community/                    PostsPage, PostComposerSheet, PostCommentsSheet
+    today/                        TodayPage (+ แถบประกาศผู้ดูแล), ActivityForm, CalendarPage, HistoryPage
+    plots/                        PlotsPage, PlotMap, PlotForm, PlotSheet
+    stock/                        StockPage (รูปย่อ + หมวดเพิ่มเอง), ProductForm, ProductDetail, PurchaseForm, AdjustForm
+    reports/                      ReportsPage (รองรับหมวดสินค้าที่เพิ่มเอง), Bars
+    weigh/                        WeighPage (3 โหมด), LiveShareSheet (QR), LiveWeighPage (2 จอ), useLiveBroadcast, Keypad, SummaryPage, BillView, BillsPage
+    settings/                     SettingsPage (บัญชี/โปรไฟล์/ซิงก์/สวน/สำรอง), AppTab (อัปเดต + LINE ใหญ่)
+    tour/                         คู่มือแนะนำแต่ละหน้า
+public/
+  art/                            today-orchard.jpg, weigh-orchard.jpg
+  brand/, icons/                  โลโก้และไอคอน PWA
+  _headers                        Cache-Control: no-cache สำหรับ sw.js / index.html บน Cloudflare
+wrangler.jsonc                    ตั้งค่า Cloudflare Workers Static Assets (SPA fallback)
+.env.production                   ค่า Public Supabase URL + Publishable Key สำหรับ Cloudflare build
+tests/                            Unit tests (Vitest)
+docs/                             เอกสารออกแบบ (design.md และ specs/)
 ```
 
 ---
 
-## ข้อมูล
+## ฐานข้อมูล Supabase (Postgres + RLS)
 
-เก็บใน IndexedDB ชื่อ `meephon` ตาราง: `gardens plots trees activityTypes activities products stockMoves photos weighSessions bills settings`
+เปิดใช้งาน **Row Level Security (RLS)** ครบทุกตาราง (ตรวจผ่าน Supabase Security Advisors):
 
-กติกาที่ต้องรักษาไว้:
-
-- **ไม่ลบจริง** ทุกแถวมี `deletedAt` การลบคือใส่เวลาลงไป (ทำให้ย้อนกลับและคิดต้นทุนย้อนหลังได้ถูก)
-- **ทุกแถวมี** `id` (uuid) `gardenId` `createdAt` `updatedAt`
-- **สต็อกเก็บเป็นหน่วยฐานของสินค้า** การแปลง กก.↔กรัม และ ลิตร↔มล. อยู่ที่ `toBase` ใน `src/lib/stock.js` · สินค้าเก่าที่มีหน่วยย่อยแบบกำหนดเอง (`subUnit`, `subPerBase`) ยังใช้ได้
-- **ต้นทุนคำนวณใหม่จากรายการทั้งหมดทุกครั้ง** ไม่เก็บยอดสะสมไว้ แก้รายการย้อนหลังแล้วตัวเลขถูกเสมอ
-- **ส่วนชั่ง/บิลไม่แตะข้อมูลสวนและสต็อก** (ตั้งใจแยกไว้)
-- **การตั้งค่า** อยู่ในตาราง `settings` แบบ key/value เช่น `uiStyle` `theme` `billLogo` (รูปโลโก้เป็น data URL)
-- ถ้าเปลี่ยนโครงสร้างตาราง ให้เพิ่ม `db.version(2)` พร้อม upgrade ห้ามแก้ version(1) เพราะเครื่องผู้ใช้มีข้อมูลอยู่แล้ว
-
-ข้อมูลจริงของผู้ใช้ไม่ได้อยู่ในโค้ด ล้างเบราว์เซอร์ = ข้อมูลหาย ต้องสำรองไฟล์เป็นระยะ (ตั้งค่า → สำรองข้อมูล)
-
----
-
-## บริการภายนอก (ไม่ต้องใช้บัญชี)
-
-| บริการ | ใช้ทำอะไร | หมายเหตุ |
-|---|---|---|
-| Esri World Imagery | ภาพดาวเทียม | เปลี่ยนแหล่งที่ `src/config.js` · ถ้าใช้เชิงพาณิชย์จำนวนมากควรตรวจเงื่อนไขของ Esri |
-| Nominatim (OpenStreetMap) | ค้นหาชื่อสถานที่ | บริการฟรีจำกัดประมาณ 1 ครั้ง/วินาที ถ้ามีผู้ใช้มากให้เปลี่ยนไปใช้บริการเสียเงินหรือตั้งเซิร์ฟเวอร์เอง (`src/lib/geocode.js`) |
-
-ไลบรารีทั้งหมดเป็นโอเพนซอร์ส (MIT, BSD-2, Apache-2.0 และฟอนต์ Sarabun เป็น OFL-1.1) ใช้และแก้ต่อได้ เชิงพาณิชย์ก็ได้ · โลโก้และแบรนด์ "มีผล" ใน `public/brand` และ `design/` เป็นของเจ้าของโปรเจกต์
+- **ข้อมูลสวน & ซิงก์คลาวด์ (ส่วนตัวเฉพาะเจ้าของบัญชี):**
+  - `public.profiles` (`id`, `display_name`, `avatar_url`)
+  - `public.gardens` (`id`, `owner_id`, `name`, `data`, `created_at_ms`, `updated_at_ms`, `deleted_at_ms`)
+  - `public.garden_members` (เผื่อขยายระบบชวนคนในบ้าน/คนงานในอนาคต)
+  - `public.garden_records` (เก็บทั้ง 9 คอลเลกชันของ Dexie เป็น JSONB พร้อม `updated_at_ms`)
+  - `public.user_settings` (`theme`, `billLogo`, `weighVoice`, `productCategories`)
+- **ชุมชนชาวสวน & แอดมิน:**
+  - `public.app_admins` (อ่านได้อย่างเดียวจากฝั่งหน้าเว็บ — ปัจจุบันกำหนดสิทธิ์ให้ `toktor16@gmail.com`)
+  - `public.community_posts` (`author_id`, `author_name`, `author_avatar`, `author_is_admin`, `category`, `body`, `photo_url`, `is_pinned`) — ทุกคนอ่านได้, ล็อกอินเพื่อโพสต์, เฉพาะแอดมินลง `ประกาศ` / ปักหมุด / ลบโพสต์คนอื่นได้
+  - `public.community_comments` (`post_id`, `author_id`, `author_name`, `author_avatar`, `author_is_admin`, `body`)
+  - `public.community_likes` (`post_id`, `user_id`)
+- **Realtime:** ชั่งสด 2 จอใช้ **Supabase Realtime Broadcast + Presence** บน channel `weigh:live:<6-char-code>` (ไม่สร้างแถวใน DB, ไม่ต้องล็อกอินฝั่งผู้ซื้อ)
 
 ---
 
-## เอาขึ้นเว็บ (Cloudflare Pages)
+## การ Deploy ขึ้น Cloudflare Workers
 
-1. สมัคร Cloudflare แล้วสร้างโปรเจกต์ Pages (เชื่อมกับ GitHub หรืออัปโหลดโฟลเดอร์ `dist` ตรง ๆ)
-2. Build command: `npm run build` · Output directory: `dist`
-3. `public/_redirects` มีอยู่แล้ว ทำให้ลิงก์ตรงไปหน้าย่อยไม่ขึ้น 404
-
-เมื่อเป็น https แล้ว GPS การติดตั้งลงหน้าจอ ปุ่มแชร์ และการบันทึกรูปบิลลงแอปรูปภาพจะใช้ได้ครบ
-
----
-
-## วิธีทำงานในโปรเจกต์นี้
-
-- ตรรกะที่เกี่ยวกับเงิน สต็อก พื้นที่ การชั่ง เขียนเป็นฟังก์ชันล้วนใน `src/lib/` และเขียนเทสต์ก่อนเสมอ
-- รัน `npm test` และ `npm run build` ให้ผ่านก่อน commit
-- ข้อความในแอปเป็นภาษาไทยที่คนสูงอายุอ่านเข้าใจ ตัวหนังสือใหญ่ ปุ่มใหญ่ (ดูหลักใน `docs/design.md`)
-- ห้ามใส่ฟอนต์หรือไอคอนของ Apple (SF Pro / SF Symbols) ลงในแอป หน้าตาแบบ iOS ทำด้วย CSS และไอคอนของเราเอง (`components/Icon.jsx`)
+1. โค้ดอยู่ที่ `sakarin-16/Meephol` (branch `main`)
+2. Cloudflare Workers Build Settings:
+   - **Root directory:** `/`
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+3. `.env.production` มีค่า Publishable Supabase อยู่แล้ว และ `wrangler.jsonc` เสิร์ฟ `dist/` พร้อม `not_found_handling: "single-page-application"`
+4. เมื่อต่อโดเมนเองในอนาคต (เช่น `meephol.com`): เพิ่มโดเมนใน Cloudflare → `Domains → + Add Domain` และเพิ่ม URL ใน **Supabase → Authentication → URL Configuration** (`Site URL` & `Redirect URLs`) รวมถึง Google Cloud Console `Authorized JavaScript origins`
 
 ---
 
-## งานที่ยังค้าง
+## กติกาที่ต้องรักษาไว้เมื่อทำต่อ
 
-ทำได้เลยโดยไม่ต้องมีระบบหลังบ้าน:
+- **ไม่ลบจริงในข้อมูลสวน:** ทุกแถวใน Dexie ใช้ `deletedAt` เพื่อคำนวณต้นทุนย้อนหลังได้ถูกต้องเสมอ
+- **ตรรกะเงิน สต็อก พื้นที่ ชั่ง ซิงก์:** เขียนเป็นฟังก์ชันล้วนใน `src/lib/` พร้อมเทสต์ใน `tests/` และรัน `npm test && npm run build` ให้ผ่านก่อน push
+- **ห้ามใช้ฟอนต์/ไอคอนของ Apple (SF Pro / SF Symbols)** และห้ามใส่ `service_role` key ฝั่งหน้าเว็บเด็ดขาด
 
-- ใส่ช่องทางติดต่อผู้ดูแลใน `CONTACT` ที่ `src/config.js` (ตอนนี้ว่าง จึงยังไม่แสดงปุ่ม)
-- กำไรต่อแปลงต่อฤดู (เชื่อมรายได้จากบิลชั่งกับต้นทุนจากสต็อก ตอนนี้ยังแยกกัน)
-- ชื่อร้าน ที่อยู่ เบอร์โทรบนหัวบิล
-- จำรายชื่อผู้ซื้อและราคาแต่ละเกรดครั้งก่อน
-- เตือนรอบใส่ปุ๋ย/พ่นยา สต็อกใกล้หมด และยังไม่ได้สำรองข้อมูล
-- ท้ายหน้าชั่งโดนแถบเมนูลอยบังเล็กน้อยจนกว่าจะเลื่อนหน้า
+---
 
-ต้องมีระบบหลังบ้าน (ยังไม่ได้เลือกบริการ และยังไม่ได้ตัดสินใจเรื่องสิทธิ์):
+## ไอเดียงานต่อยอดในอนาคต
 
-- สมัครด้วยอีเมล และเริ่มบัญชีใหม่แบบว่างพร้อมคู่มือแนะนำ
-- ชวนคนในบ้านหรือคนงานมาใช้ร่วมกัน (ต้องตัดสินใจก่อนว่าแต่ละคนทำอะไรได้บ้าง)
-- ชั่ง 2 จอ เชื่อมกันด้วย QR code
+- กำไรต่อแปลงต่อฤดู (เชื่อมรายได้จากบิลชั่งกับต้นทุนจากสต็อก)
+- ชื่อร้าน ที่อยู่ เบอร์โทรบนหัวบิล + จำรายชื่อผู้ซื้อและราคาแต่ละเกรดจากครั้งก่อน
+- ชวนคนในบ้าน/คนงานเข้าสวนเดียวกัน (ต่อยอดจากตาราง `garden_members` ที่มีอยู่แล้ว)
+- ระบบเตือนรอบใส่ปุ๋ย/พ่นยา และแจ้งเตือนเมื่อมีคนมาคอมเมนต์ตอบโพสต์ของเรา
+- ย้ายโดเมนเป็นโดเมนหลัก (เช่น `meephol.com`)
