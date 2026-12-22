@@ -31,11 +31,12 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
     if (!text.trim()) return
     setSending(true)
     try {
-      const authorName = resolveAuthorName(auth.user, garden?.name, auth.isAdmin)
+      const authorName = resolveAuthorName(auth.user, garden?.name, auth.isAdmin, auth.displayName)
       const c = await createComment({
         postId: post.id,
         authorId: auth.user.id,
         authorName,
+        authorAvatar: auth.avatarUrl || null,
         authorIsAdmin: auth.isAdmin,
         body: text,
       })
@@ -113,6 +114,13 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
             return (
               <div key={c.id} className={`comment-item ${c.author_is_admin ? 'admin' : ''}`}>
                 <div className="row">
+                  {c.author_avatar ? (
+                    <img src={c.author_avatar} alt="" className="comment-avatar-img" />
+                  ) : (
+                    <span className={`comment-avatar ${c.author_is_admin ? 'admin' : ''}`} aria-hidden="true">
+                      {(c.author_name || 'ช').trim().charAt(0).toUpperCase()}
+                    </span>
+                  )}
                   <b className="small">{c.author_name}</b>
                   {c.author_is_admin && <span className="badge">แอดมิน</span>}
                   <span className="small muted grow">{formatPostTime(c.created_at)}</span>

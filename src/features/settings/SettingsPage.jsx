@@ -14,6 +14,7 @@ import { shareOrDownload } from '../../lib/share.js'
 import { exportAll, importAll, validateBackup } from '../../lib/backup.js'
 import { thaiDate, todayLocal, ymd } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import ProfileSheet from '../auth/ProfileSheet.jsx'
 import AppTab from './AppTab.jsx'
 
 const ICONS = ['💧', '🌱', '🧴', '✂️', '🌿', '🌼', '🧺', '📝', '🚜', '🪣', '🐝', '🍂', '🔥', '🧪']
@@ -29,6 +30,7 @@ export default function SettingsPage() {
   const [storage, setStorage] = useState(null)
   const fileRef = useRef()
   const [typesOpen, setTypesOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [sp, setSp] = useSearchParams()
   const tab = sp.get('tab') === 'app' ? 'app' : 'garden'
 
@@ -104,14 +106,22 @@ export default function SettingsPage() {
               {auth.user ? (
                 <>
                   <Row
-                    icon="check"
-                    tint="leaf"
-                    title={auth.user.user_metadata?.full_name || auth.user.email}
+                    icon={auth.avatarUrl ? <img src={auth.avatarUrl} alt="" className="row-avatar-img" /> : 'check'}
+                    tint={auth.avatarUrl ? 'soft' : 'leaf'}
+                    title={auth.displayName || auth.user.email}
                     sub={auth.syncing
                       ? 'กำลังซิงก์ข้อมูล...'
                       : auth.syncError
                         ? `ซิงก์ไม่สำเร็จ: ${auth.syncError}`
                         : `ซิงก์ล่าสุด: ${auth.lastSyncAt ? thaiDate(ymd(new Date(auth.lastSyncAt))) : 'พร้อมซิงก์'}`}
+                    onClick={() => setProfileOpen(true)}
+                  />
+                  <Row
+                    icon="camera"
+                    tint="gold"
+                    title="เปลี่ยนชื่อและรูปโปรไฟล์"
+                    sub="แสดงบนโพสต์และคอมเมนต์ในชุมชน"
+                    onClick={() => setProfileOpen(true)}
                   />
                   <Row
                     icon="share"
@@ -168,6 +178,7 @@ export default function SettingsPage() {
               <TypesEditor types={types} gardenId={gardenId} ui={ui} />
             </Sheet>
           )}
+          {profileOpen && auth?.user && <ProfileSheet onClose={() => setProfileOpen(false)} />}
         </>
       )}
 

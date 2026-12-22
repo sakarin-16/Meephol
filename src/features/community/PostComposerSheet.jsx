@@ -45,10 +45,11 @@ export default function PostComposerSheet({ onCreated, onClose }) {
     setErr('')
     setSaving(true)
     try {
-      const authorName = resolveAuthorName(auth.user, garden?.name, auth.isAdmin)
+      const authorName = resolveAuthorName(auth.user, garden?.name, auth.isAdmin, auth.displayName)
       const post = await createPost({
         authorId: auth.user.id,
         authorName,
+        authorAvatar: auth.avatarUrl || null,
         authorIsAdmin: auth.isAdmin,
         category,
         body,

@@ -112,13 +112,13 @@ export async function syncWithCloud(user) {
     const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'ผู้ใช้มีผล'
     const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || null
 
-    // 1. Ensure profile exists
+    // 1. Ensure profile exists (never overwrite user's custom display_name / avatar_url)
     await supabase.from('profiles').upsert({
       id: ownerId,
       display_name: displayName,
       avatar_url: avatarUrl,
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'id' })
+    }, { onConflict: 'id', ignoreDuplicates: true })
 
     // 2. Fetch cloud gardens & records for this user
     const [{ data: remoteGardenRows, error: gErr }, { data: remoteRecRows, error: rErr }] = await Promise.all([

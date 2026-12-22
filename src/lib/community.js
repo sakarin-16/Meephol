@@ -20,7 +20,8 @@ export function formatPostTime(iso, now = Date.now()) {
   return `${d.getDate()} ${MONTHS_TH[d.getMonth()]} ${yr} · ${hh}:${mm}`
 }
 
-export function resolveAuthorName(user, gardenName = '', isAdmin = false) {
+export function resolveAuthorName(user, gardenName = '', isAdmin = false, profileName = '') {
+  if (profileName?.trim()) return profileName.trim()
   const meta = user?.user_metadata?.full_name || user?.user_metadata?.name || ''
   if (isAdmin) return meta.trim() ? `ผู้ดูแล (${meta.trim()})` : 'ผู้ดูแล (มีผล)'
   if (gardenName?.trim() && gardenName.trim() !== 'สวนของฉัน') return gardenName.trim()
@@ -93,13 +94,14 @@ export async function fetchPosts({ category = 'ทั้งหมด', userId = 
   }))
 }
 
-export async function createPost({ authorId, authorName, authorIsAdmin = false, category, body, photoUrl = null, isPinned = false }) {
+export async function createPost({ authorId, authorName, authorAvatar = null, authorIsAdmin = false, category, body, photoUrl = null, isPinned = false }) {
   if (!supabase) throw new Error('ยังไม่ได้เชื่อมต่อคลาวด์')
   const { data, error } = await supabase
     .from('community_posts')
     .insert({
       author_id: authorId,
       author_name: authorName,
+      author_avatar: authorAvatar || null,
       author_is_admin: Boolean(authorIsAdmin),
       category,
       body: body.trim(),
@@ -156,7 +158,7 @@ export async function fetchComments(postId) {
   return data || []
 }
 
-export async function createComment({ postId, authorId, authorName, authorIsAdmin = false, body }) {
+export async function createComment({ postId, authorId, authorName, authorAvatar = null, authorIsAdmin = false, body }) {
   if (!supabase) throw new Error('ยังไม่ได้เชื่อมต่อคลาวด์')
   const { data, error } = await supabase
     .from('community_comments')
@@ -164,6 +166,7 @@ export async function createComment({ postId, authorId, authorName, authorIsAdmi
       post_id: postId,
       author_id: authorId,
       author_name: authorName,
+      author_avatar: authorAvatar || null,
       author_is_admin: Boolean(authorIsAdmin),
       body: body.trim(),
     })

@@ -154,7 +154,11 @@ export default function PostsPage() {
                 )}
                 <div className="post-inner">
                   <div className="post-head">
-                    <span className={`post-avatar ${p.author_is_admin ? 'admin' : ''}`} aria-hidden="true">{initial}</span>
+                    {p.author_avatar ? (
+                      <img src={p.author_avatar} alt="" className="post-avatar-img" loading="lazy" />
+                    ) : (
+                      <span className={`post-avatar ${p.author_is_admin ? 'admin' : ''}`} aria-hidden="true">{initial}</span>
+                    )}
                     <div className="grow">
                       <div className="row post-author-row">
                         <b>{p.author_name}</b>

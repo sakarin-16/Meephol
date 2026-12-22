@@ -5,11 +5,13 @@ import Icon from './components/Icon.jsx'
 import { TourProvider } from './features/tour/Tour.jsx'
 import { useAuth } from './features/auth/AuthContext.jsx'
 import AuthModal from './features/auth/AuthModal.jsx'
+import ProfileSheet from './features/auth/ProfileSheet.jsx'
 
 export default function App() {
   const { pathname } = useLocation()
   const fullBleed = pathname.startsWith('/plots')
   const auth = useAuth()
+  const [profileOpen, setProfileOpen] = useState(false)
   // เลื่อนลงจนหัวข้อใหญ่ของหน้าหายไปใต้แถบบน → แสดงชื่อหน้าเล็ก ๆ กลางแถบบน
   const [head, setHead] = useState({ scrolled: false, past: false, title: '' })
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function App() {
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
   }, [pathname])
 
-  const userInitial = (auth?.user?.user_metadata?.full_name || auth?.user?.email || 'U').trim().charAt(0).toUpperCase()
+  const userInitial = (auth?.displayName || auth?.user?.email || 'U').trim().charAt(0).toUpperCase()
 
   return (
     <TourProvider>
@@ -50,10 +52,10 @@ export default function App() {
           <div className="head-actions">
             {auth?.cloudEnabled && !auth.loading && (
               auth.user ? (
-                <Link to="/settings" className="auth-pill signed" aria-label="บัญชีผู้ใช้">
+                <button type="button" className="auth-pill signed" aria-label="แก้ไขโปรไฟล์" onClick={() => setProfileOpen(true)}>
                   <span className={`sync-dot ${auth.syncing ? 'spin' : ''}`} aria-hidden="true" />
-                  <span>{userInitial}</span>
-                </Link>
+                  {auth.avatarUrl ? <img src={auth.avatarUrl} alt="" className="auth-avatar-img" /> : <span>{userInitial}</span>}
+                </button>
               ) : (
                 <button type="button" className="auth-pill" onClick={auth.openAuth}>
                   เข้าสู่ระบบ
@@ -68,6 +70,7 @@ export default function App() {
         </main>
         <BottomNav />
         <AuthModal />
+        {profileOpen && auth?.user && <ProfileSheet onClose={() => setProfileOpen(false)} />}
       </div>
     </TourProvider>
   )

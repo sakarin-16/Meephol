@@ -24,6 +24,7 @@ function friendlyAuthError(err) {
 
 export function AuthProvider({ children, onGardenSwitch }) {
   const [user, setUser] = useState(null)
+  const [profile, setProfile] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(isCloudEnabled)
   const [syncing, setSyncing] = useState(false)
@@ -51,6 +52,16 @@ export function AuthProvider({ children, onGardenSwitch }) {
     }
   }, [])
 
+  const loadProfile = useCallback(async (u) => {
+    if (!supabase || !u) return null
+    const { data } = await supabase
+      .from('profiles')
+      .select('display_name, avatar_url')
+      .eq('id', u.id)
+      .maybeSingle()
+    return data || null
+  }, [])
+
   // ฟังสถานะล็อกอินจาก Supabase Auth
   useEffect(() => {
     if (!supabase) {
@@ -58,27 +69,28 @@ export function AuthProvider({ children, onGardenSwitch }) {
       return
     }
     let mounted = true
+    const hydrateUser = (u) => {
+      if (!u) {
+        setIsAdmin(false)
+        setProfile(null)
+        return
+      }
+      checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
+      loadProfile(u).then((p) => mounted && setProfile(p))
+    }
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return
       const u = data?.session?.user ?? null
       setUser(u)
       setLoading(false)
-      if (u) {
-        checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
-        runSync(u)
-      } else {
-        setIsAdmin(false)
-      }
+      hydrateUser(u)
+      if (u) runSync(u)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ?? null
       setUser(u)
       setLoading(false)
-      if (u) {
-        checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
-      } else {
-        setIsAdmin(false)
-      }
+      hydrateUser(u)
       if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         setAuthOpen(false)
         runSync(u)
@@ -88,7 +100,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
       mounted = false
       sub?.subscription?.unsubscribe?.()
     }
-  }, [runSync])
+  }, [runSync, loadProfile])
 
   // ซิงก์อัตโนมัติแบบหน่วง 2 วินาทีหลังแก้ไขข้อมูล และเมื่อกลับมาออนไลน์
   useEffect(() => {
@@ -138,16 +150,55 @@ export function AuthProvider({ children, onGardenSwitch }) {
     return data
   }
 
+  const updateProfile = async ({ displayName, avatarUrl }) => {
+    if (!supabase || !userRef.current) throw new Error('กรุณาเข้าสู่ระบบก่อน')
+    const uid = userRef.current.id
+    const cleanName = (displayName || '').trim()
+    if (!cleanName) throw new Error('กรุณาใส่ชื่อที่แสดง')
+    const cleanAvatar = avatarUrl || null
+
+    const { error } = await supabase.from('profiles').upsert({
+      id: uid,
+      display_name: cleanName,
+      avatar_url: cleanAvatar,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'id' })
+    if (error) throw error
+
+    // อัปเดตชื่อและรูปบนโพสต์กับคอมเมนต์เดิมของผู้ใช้นี้ทันที
+    await Promise.all([
+      supabase.from('community_posts')
+        .update({ author_name: cleanName, author_avatar: cleanAvatar })
+        .eq('author_id', uid),
+      supabase.from('community_comments')
+        .update({ author_name: cleanName, author_avatar: cleanAvatar })
+        .eq('author_id', uid),
+    ])
+
+    setProfile({ display_name: cleanName, avatar_url: cleanAvatar })
+  }
+
   const signOut = async () => {
     if (!supabase) return
     await supabase.auth.signOut()
     setUser(null)
+    setProfile(null)
     setIsAdmin(false)
     setSyncError(null)
   }
 
+  const displayName = profile?.display_name?.trim()
+    || user?.user_metadata?.full_name?.trim()
+    || user?.user_metadata?.name?.trim()
+    || user?.email?.split('@')[0]
+    || ''
+  const avatarUrl = profile ? (profile.avatar_url || null) : (user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null)
+
   const value = {
     user,
+    profile,
+    displayName,
+    avatarUrl,
     isAdmin,
     loading,
     syncing,
@@ -160,6 +211,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    updateProfile,
     signOut,
     syncNow: () => runSync(userRef.current),
   }
