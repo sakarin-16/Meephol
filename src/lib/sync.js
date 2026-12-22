@@ -1,5 +1,5 @@
-import { db } from '../db/db.js'
-import { setSetting } from '../db/repo.js'
+import { db, seedIfEmpty } from '../db/db.js'
+import { getSetting, setSetting } from '../db/repo.js'
 import { supabase } from './supabase.js'
 import { mergeRecords, chooseSyncStrategy } from './syncMerge.js'
 
@@ -10,7 +10,22 @@ export const SYNC_COLLECTIONS = [
 
 const USER_DATA_COLLECTIONS = ['plots', 'activities', 'products', 'stockMoves', 'weighSessions', 'bills']
 const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice', 'productCategories']
+const ACCOUNT_SETTINGS = ['lastSyncAt', 'lastBackupAt', 'billLogo', 'productCategories', 'lastUserId']
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+
+/**
+ * ล้างข้อมูลสวน/สต็อก/งาน/บิลในเครื่องทั้งหมด แล้วสร้างสวนเริ่มต้นว่าง ๆ สำหรับโหมดทดลอง (Guest)
+ * คงไว้เฉพาะค่าธีมสว่าง/มืด
+ */
+export async function resetLocalDataForGuest() {
+  const tables = [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c]), db.settings]
+  await db.transaction('rw', tables, async () => {
+    await db.gardens.clear()
+    for (const c of SYNC_COLLECTIONS) await db[c].clear()
+    for (const key of ACCOUNT_SETTINGS) await db.settings.delete(key)
+  })
+  return seedIfEmpty()
+}
 
 async function blobToDataUrl(blob) {
   if (!blob || blob.size > MAX_PHOTO_BYTES) return null
@@ -109,6 +124,13 @@ export async function syncWithCloud(user) {
 
   inFlight = (async () => {
     const ownerId = user.id
+    // กันข้อมูลปนข้ามบัญชี: ถ้าในเครื่องมีแคชของบัญชีอื่นค้างอยู่ ให้ล้างก่อนซิงก์บัญชีใหม่
+    const prevUserId = await getSetting('lastUserId', null)
+    let switchedGardenId = null
+    if (prevUserId && prevUserId !== ownerId) {
+      switchedGardenId = await resetLocalDataForGuest()
+    }
+
     const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'ผู้ใช้มีผล'
     const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || null
 
@@ -147,7 +169,6 @@ export async function syncWithCloud(user) {
     }
 
     const strategy = chooseSyncStrategy({ localGardens, remoteGardens, localUserItemCount })
-    let switchedGardenId = null
 
     if (strategy.mode === 'adopt-remote') {
       // Fresh device logging into an existing account → replace empty seed with cloud data
@@ -224,6 +245,7 @@ export async function syncWithCloud(user) {
 
     const syncedAt = Date.now()
     await setSetting('lastSyncAt', syncedAt)
+    await setSetting('lastUserId', ownerId)
     return { ok: true, syncedAt, switchedGardenId }
   })()
 

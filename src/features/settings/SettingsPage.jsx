@@ -138,14 +138,18 @@ export default function SettingsPage() {
                     title="ออกจากระบบ"
                     danger
                     onClick={async () => {
+                      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
                       const ok = await ui.confirm({
                         title: 'ออกจากระบบ?',
-                        text: 'ข้อมูลที่จดไว้ยังอยู่บนคลาวด์และในเครื่องนี้ สามารถกลับเข้าสู่ระบบได้ตลอดเวลา',
+                        text: offline
+                          ? 'ตอนนี้ไม่มีสัญญาณเน็ต หากออกจากระบบ ข้อมูลที่ยังไม่ได้ซิงก์จะถูกล้างออกจากเครื่องนี้ แนะนำให้ต่อเน็ตก่อน'
+                          : 'ระบบจะซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ให้ก่อน แล้วล้างข้อมูลออกจากเครื่องนี้ (เมื่อกลับเข้าสู่ระบบใหม่ ข้อมูลทั้งหมดจะกลับมาครบ)',
                         ok: 'ออกจากระบบ',
+                        danger: offline,
                       })
                       if (!ok) return
                       await auth.signOut()
-                      ui.toast('ออกจากระบบแล้ว')
+                      ui.toast('ออกจากระบบและล้างข้อมูลบนเครื่องนี้แล้ว')
                     }}
                   />
                 </>

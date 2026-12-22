@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db.js'
 import { onDbWrite } from '../../db/repo.js'
 import { supabase, isCloudEnabled } from '../../lib/supabase.js'
-import { syncWithCloud } from '../../lib/sync.js'
+import { resetLocalDataForGuest, syncWithCloud } from '../../lib/sync.js'
 import { checkIsAdmin } from '../../lib/community.js'
 
 const AuthContext = createContext(null)
@@ -180,11 +180,22 @@ export function AuthProvider({ children, onGardenSwitch }) {
 
   const signOut = async () => {
     if (!supabase) return
+    // ซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนออกจากระบบ (ถ้าออนไลน์) เพื่อไม่ให้ข้อมูลหาย
+    if (userRef.current && navigator.onLine !== false) {
+      try {
+        await runSync(userRef.current)
+      } catch {
+        // ดำเนินการออกจากระบบต่อแม้ซิงก์มีปัญหา
+      }
+    }
     await supabase.auth.signOut()
     setUser(null)
     setProfile(null)
     setIsAdmin(false)
     setSyncError(null)
+    // ล้างข้อมูลในเครื่องและสร้างสวนทดลองว่างใหม่ทันที (กันข้อมูลค้างและกันปนข้ามบัญชี)
+    const freshGardenId = await resetLocalDataForGuest()
+    switchRef.current?.(freshGardenId)
   }
 
   const displayName = profile?.display_name?.trim()
