@@ -123,6 +123,13 @@ p { margin: 0; }
 }
 .auth-avatar-img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; display: block; }
 .row-avatar-img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; display: block; }
+.update-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 8px 16px 0; padding: 10px 12px 10px 14px; border-radius: 14px;
+  background: var(--green-l); border: 1px solid color-mix(in srgb, var(--leaf) 45%, var(--line));
+  color: var(--green-d); font-size: 14px; font-weight: 600; line-height: 1.35;
+}
+.update-banner .btn { min-height: 36px; padding: 6px 14px; font-size: 14px; flex: none; }
 .profile-editor-head { display: grid; justify-items: center; gap: 12px; padding: 6px 0 4px; }
 .profile-avatar-lg {
   width: 96px; height: 96px; border-radius: 50%; object-fit: cover; display: block;

@@ -1,13 +1,47 @@
-// บังคับตรวจหาอัปเดต PWA บน iOS/Android ทุกครั้งที่เปิดแอปกลับมา และรีโหลดอัตโนมัติเมื่อรุ่นใหม่พร้อม
+// บังคับตรวจหาอัปเดต PWA บน iOS/Android ทุกครั้งที่เปิดแอปกลับมา
+// และรีโหลดอย่างปลอดภัย: ถ้าผู้ใช้กำลังเปิดฟอร์มหรือพิมพ์ข้อมูลอยู่ จะไม่รีโหลดตัดหน้า
+// แต่ขึ้นแถบแจ้งให้กดอัปเดตเองเมื่อบันทึกเสร็จ (ข้อมูลใน IndexedDB อยู่ครบ 100%)
 
 let initialized = false
+let updateReady = false
+let reloading = false
+let manualUpdateRequested = false
+const updateListeners = new Set()
+
+function notifyUpdateReady() {
+  if (updateReady) return
+  updateReady = true
+  for (const fn of updateListeners) fn(true)
+}
+
+export function isUserEditingUi(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return false
+  if (doc.querySelector?.('.sheet, .sheet-wrap, .modal, [role="dialog"]')) return true
+  const ae = doc.activeElement
+  if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable)) return true
+  return false
+}
+
+export function isUpdateReady() {
+  return updateReady
+}
+
+export function onUpdateReady(fn) {
+  updateListeners.add(fn)
+  return () => updateListeners.delete(fn)
+}
+
+export function applyPendingUpdate() {
+  if (reloading || typeof window === 'undefined') return
+  reloading = true
+  window.location.reload()
+}
 
 export function initPwaAutoUpdate() {
   if (initialized || typeof window === 'undefined' || !('serviceWorker' in navigator)) return
   initialized = true
 
   let hadController = Boolean(navigator.serviceWorker.controller)
-  let reloading = false
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     // ข้ามการรีโหลดตอนติดตั้ง Service Worker ครั้งแรกสุด
@@ -15,9 +49,11 @@ export function initPwaAutoUpdate() {
       hadController = true
       return
     }
-    if (!reloading) {
-      reloading = true
-      window.location.reload()
+    if (manualUpdateRequested || !isUserEditingUi()) {
+      applyPendingUpdate()
+    } else {
+      // กำลังกรอกฟอร์มหรือเปิดหน้าต่างอยู่ → ขึ้นแถบแจ้งอัปเดตแทน ไม่รีโหลดตัดหน้า
+      notifyUpdateReady()
     }
   })
 
@@ -39,16 +75,21 @@ export function initPwaAutoUpdate() {
 }
 
 export async function forceCheckUpdate() {
+  if (updateReady) {
+    applyPendingUpdate()
+    return 'updating'
+  }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-    window.location.reload()
+    applyPendingUpdate()
     return 'updating'
   }
   const reg = await navigator.serviceWorker.getRegistration()
   if (!reg) {
-    window.location.reload()
+    applyPendingUpdate()
     return 'updating'
   }
+  manualUpdateRequested = true
   await reg.update()
   if (reg.waiting) {
     reg.waiting.postMessage({ type: 'SKIP_WAITING' })
@@ -63,5 +104,6 @@ export async function forceCheckUpdate() {
       setTimeout(() => resolve('updating'), 4000)
     })
   }
+  manualUpdateRequested = false
   return 'latest'
 }

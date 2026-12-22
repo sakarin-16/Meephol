@@ -5,11 +5,14 @@ import Icon from './components/Icon.jsx'
 import { TourProvider } from './features/tour/Tour.jsx'
 import { useAuth } from './features/auth/AuthContext.jsx'
 import AuthModal from './features/auth/AuthModal.jsx'
+import { applyPendingUpdate, isUpdateReady, onUpdateReady } from './lib/pwaUpdate.js'
 
 export default function App() {
   const { pathname } = useLocation()
   const fullBleed = pathname.startsWith('/plots')
   const auth = useAuth()
+  const [updateReady, setUpdateReady] = useState(() => isUpdateReady())
+  useEffect(() => onUpdateReady(() => setUpdateReady(true)), [])
   // เลื่อนลงจนหัวข้อใหญ่ของหน้าหายไปใต้แถบบน → แสดงชื่อหน้าเล็ก ๆ กลางแถบบน
   const [head, setHead] = useState({ scrolled: false, past: false, title: '' })
   useEffect(() => {
@@ -63,6 +66,12 @@ export default function App() {
             <Link to="/settings" className="icon-btn" aria-label="ตั้งค่า" data-tour="head-settings"><Icon name="gear" /></Link>
           </div>
         </header>
+        {updateReady && (
+          <div className="update-banner" role="status" aria-live="polite">
+            <span>มีเวอร์ชันใหม่พร้อมใช้งาน (ข้อมูลที่จดไว้ไม่หาย)</span>
+            <button type="button" className="btn btn-primary" onClick={applyPendingUpdate}>อัปเดต</button>
+          </div>
+        )}
         <main className="app-main">
           <Outlet />
         </main>
