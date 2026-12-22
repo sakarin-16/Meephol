@@ -1,8 +1,30 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+// สร้างรหัสวัน-เวลาบิลด์อัตโนมัติ (เวลาไทย YYMMDD.HHmm) เพื่อเปลี่ยนทุกรอบที่ deploy โดยไม่ต้องแก้เลขมือ
+function buildStamp() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Bangkok',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date())
+  const get = (t) => parts.find((p) => p.type === t)?.value || '00'
+  return `${get('year')}${get('month')}${get('day')}.${get('hour')}${get('minute')}`
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_STAMP__: JSON.stringify(buildStamp()),
+  },
   plugins: [
     react(),
     VitePWA({
@@ -25,6 +47,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,png,jpg,svg,webp,woff,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',

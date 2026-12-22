@@ -755,6 +755,22 @@ div.set-row { cursor: default; }
 .app-hero { grid-template-columns: auto 1fr; align-items: center; gap: 14px; padding: 14px 16px; }
 .app-icon { width: 58px; height: 58px; border-radius: 14px; box-shadow: var(--shadow); flex: none; }
 .app-hero b { font-size: 19px; font-weight: 800; color: var(--green-d); }
+.line-cta-card {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+  background: var(--card); border: 1.5px solid rgba(6, 199, 85, .35); border-radius: var(--r);
+  box-shadow: var(--shadow); text-decoration: none; color: var(--ink);
+  transition: transform .15s ease, background-color .16s ease;
+}
+.line-cta-card:active { transform: scale(.98); background: rgba(6, 199, 85, .08); }
+.line-big-ico {
+  width: 56px; height: 56px; border-radius: 16px; flex: none;
+  background: #06c755; color: #ffffff; display: grid; place-items: center;
+  box-shadow: 0 4px 12px rgba(6, 199, 85, .28);
+}
+.line-cta-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.line-cta-text b { font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+.line-cta-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+.line-cta-chev { color: #06c755; flex: none; display: grid; }
 .steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 
 /* ---------- calendar ---------- */
