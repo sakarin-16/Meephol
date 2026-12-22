@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db.js'
 import { useActivityTypes, usePlots, useProducts } from '../../db/hooks.js'
 import { money, thaiDate, todayLocal } from '../../lib/format.js'
+import { fetchLatestAnnouncement } from '../../lib/community.js'
 import Icon from '../../components/Icon.jsx'
 import ActivityRow from './ActivityRow.jsx'
 import { useSummaries } from './useSummaries.js'
@@ -20,8 +21,17 @@ export default function TodayPage() {
   const products = useProducts()
   const auth = useAuth()
   const [hideGuestBar, setHideGuestBar] = useState(() => sessionStorage.getItem('hideGuestBar') === '1')
+  const [announce, setAnnounce] = useState(null)
   const lastBackup = useLiveQuery(async () => (await db.settings.get('lastBackupAt'))?.value ?? null, [])
   const today = todayLocal()
+
+  useEffect(() => {
+    if (!auth?.cloudEnabled) return
+    let alive = true
+    fetchLatestAnnouncement().then((p) => { if (alive) setAnnounce(p) }).catch(() => {})
+    return () => { alive = false }
+  }, [auth?.cloudEnabled])
+
   if (!types || !summaries) return <section className="page" />
 
   const todays = summaries.filter((s) => s.activity.date === today)
@@ -47,6 +57,17 @@ export default function TodayPage() {
           </div>
         </div>
       </div>
+
+      {announce && (
+        <Link to="/posts" className="announce-card">
+          <span className="announce-ico" aria-hidden="true">📢</span>
+          <span className="announce-text">
+            <b>ประกาศจากผู้ดูแล · กดอ่าน</b>
+            <small>{announce.body}</small>
+          </span>
+          <span className="announce-chev" aria-hidden="true"><Icon name="chevron" size={19} /></span>
+        </Link>
+      )}
 
       {needBackup && (
         <div className="backup-bar">

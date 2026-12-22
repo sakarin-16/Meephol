@@ -33,11 +33,19 @@ export default function App() {
     <TourProvider>
       <div className={`app ${fullBleed ? 'full-bleed' : ''}`}>
         <header className={`app-head${head.scrolled ? ' scrolled' : ''}${head.past ? ' titled' : ''}`}>
-          <Link to="/" className="brand" aria-label="มีผล หน้าแรก">
-            <img className="brand-logo light" src="/brand/logo.png" alt="" />
-            <img className="brand-logo dark" src="/brand/logo-dark.png" alt="" />
-            <span className="brand-latin" aria-hidden="true"><i>✦</i>MEEPHOL<i>✦</i></span>
-          </Link>
+          <div className="head-left">
+            <Link to="/" className="brand" aria-label="มีผล หน้าแรก">
+              <img className="brand-logo light" src="/brand/logo.png" alt="" />
+              <img className="brand-logo dark" src="/brand/logo-dark.png" alt="" />
+              <span className="brand-latin" aria-hidden="true"><i>✦</i>MEEPHOL<i>✦</i></span>
+            </Link>
+            {auth?.cloudEnabled && (
+              <Link to="/posts" className={`head-posts-pill ${pathname.startsWith('/posts') ? 'on' : ''}`}>
+                <Icon name="chat" size={17} />
+                <span>โพสต์</span>
+              </Link>
+            )}
+          </div>
           <span className="head-title" aria-hidden="true">{head.title}</span>
           <div className="head-actions">
             {auth?.cloudEnabled && !auth.loading && (

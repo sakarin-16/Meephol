@@ -12,6 +12,7 @@ import CalendarPage from './features/today/CalendarPage.jsx'
 import StockPage from './features/stock/StockPage.jsx'
 import ProductDetail from './features/stock/ProductDetail.jsx'
 import PlotsPage from './features/plots/PlotsPage.jsx'
+import PostsPage from './features/community/PostsPage.jsx'
 
 export const pages = [
   ['/', <TodayPage />],
@@ -20,6 +21,7 @@ export const pages = [
   ['/history', <HistoryPage />],
   ['/calendar', <CalendarPage />],
   ['/plots', <PlotsPage />],
+  ['/posts', <PostsPage />],
   ['/stock', <StockPage />],
   ['/stock/:id', <ProductDetail />],
   ['/reports', <ReportsPage />],

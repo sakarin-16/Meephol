@@ -20,7 +20,13 @@ export default function BottomNav() {
           <span>{label}</span>
         </NavLink>
       ))}
-      {/* จอคอม: เมนูด้านซ้ายมีตั้งค่าและบัญชีด้วย */}
+      {/* จอคอม: เมนูด้านซ้ายมีชุมชน ตั้งค่า และบัญชีด้วย */}
+      {auth?.cloudEnabled && (
+        <NavLink to="/posts" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`}>
+          <Icon name="chat" />
+          <span>โพสต์ชุมชน</span>
+        </NavLink>
+      )}
       <NavLink to="/settings" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`} data-tour="head-settings">
         <Icon name="gear" />
         <span>ตั้งค่า</span>

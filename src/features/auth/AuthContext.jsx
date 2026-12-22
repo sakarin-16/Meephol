@@ -4,6 +4,7 @@ import { db } from '../../db/db.js'
 import { onDbWrite } from '../../db/repo.js'
 import { supabase, isCloudEnabled } from '../../lib/supabase.js'
 import { syncWithCloud } from '../../lib/sync.js'
+import { checkIsAdmin } from '../../lib/community.js'
 
 const AuthContext = createContext(null)
 
@@ -23,6 +24,7 @@ function friendlyAuthError(err) {
 
 export function AuthProvider({ children, onGardenSwitch }) {
   const [user, setUser] = useState(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(isCloudEnabled)
   const [syncing, setSyncing] = useState(false)
   const [syncError, setSyncError] = useState(null)
@@ -61,12 +63,22 @@ export function AuthProvider({ children, onGardenSwitch }) {
       const u = data?.session?.user ?? null
       setUser(u)
       setLoading(false)
-      if (u) runSync(u)
+      if (u) {
+        checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
+        runSync(u)
+      } else {
+        setIsAdmin(false)
+      }
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ?? null
       setUser(u)
       setLoading(false)
+      if (u) {
+        checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
+      } else {
+        setIsAdmin(false)
+      }
       if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         setAuthOpen(false)
         runSync(u)
@@ -130,11 +142,13 @@ export function AuthProvider({ children, onGardenSwitch }) {
     if (!supabase) return
     await supabase.auth.signOut()
     setUser(null)
+    setIsAdmin(false)
     setSyncError(null)
   }
 
   const value = {
     user,
+    isAdmin,
     loading,
     syncing,
     lastSyncAt,
