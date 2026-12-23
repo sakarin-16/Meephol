@@ -14,6 +14,7 @@ import { useLiveHost } from './useLiveBroadcast.js'
 import { useOpenSession } from './useSession.js'
 import { addBasket, patchSession } from './session.js'
 import { uuid } from '../../lib/uuid.js'
+import { trackEvent } from '../../lib/analytics.js'
 
 const speak = (text) => {
   const synth = window.speechSynthesis
@@ -86,7 +87,10 @@ export default function WeighPage() {
   }
 
   const openLiveShare = () => {
-    if (!live.roomCode) live.startLive()
+    if (!live.roomCode) {
+      live.startLive()
+      trackEvent('weigh_live_started')
+    }
     setSheet({ kind: 'live' })
   }
 

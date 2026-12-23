@@ -13,6 +13,7 @@ import { DEFAULT_CENTER, DEFAULT_ZOOM } from '../../config.js'
 import { useGardenId } from '../../GardenContext.js'
 import { parseCoords, isShortMapLink, formatCoords } from '../../lib/coords.js'
 import { searchPlaces, PLACE_SEARCH_CREDIT } from '../../lib/geocode.js'
+import { trackEvent } from '../../lib/analytics.js'
 
 export default function PlotsPage() {
   const gardenId = useGardenId()
@@ -86,6 +87,7 @@ export default function PlotsPage() {
     setDrawn(null)
     setSelectedId(p.id)
     setSheet('detail')
+    trackEvent('plot_created')
     ui.toast(`บันทึกแปลง "${p.name}" แล้ว`)
   }
   const saveEdit = async (data) => {

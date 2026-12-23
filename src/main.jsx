@@ -9,6 +9,7 @@ import '@fontsource/noto-sans-thai/700.css'
 import '@fontsource/noto-sans-thai/800.css'
 import './styles.css'
 import './lib/install.js'
+import { initAnalytics } from './lib/analytics.js'
 import { initPwaAutoUpdate } from './lib/pwaUpdate.js'
 import App from './App.jsx'
 import { seedIfEmpty } from './db/db.js'
@@ -22,6 +23,7 @@ function Root() {
   const [gardenId, setGardenId] = useState(null)
   useEffect(() => {
     navigator.storage?.persist?.()
+    initAnalytics()
     initPwaAutoUpdate()
     seedIfEmpty().then(setGardenId)
     getSetting('theme', 'light').then(applyTheme)

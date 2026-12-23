@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import { FILTER_TABS, deletePost, fetchPosts, formatPostTime, toggleLikePost, togglePinPost } from '../../lib/community.js'
 import PostComposerSheet from './PostComposerSheet.jsx'
 import PostCommentsSheet from './PostCommentsSheet.jsx'
+import { trackEvent } from '../../lib/analytics.js'
 
 export default function PostsPage() {
   const auth = useAuth()
@@ -212,7 +213,7 @@ export default function PostsPage() {
       {composerOpen && (
         <PostComposerSheet
           onClose={() => setComposerOpen(false)}
-          onCreated={() => { setFilter('ทั้งหมด'); load() }}
+          onCreated={() => { trackEvent('community_post_created'); setFilter('ทั้งหมด'); load() }}
         />
       )}
 

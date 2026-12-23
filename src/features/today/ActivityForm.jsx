@@ -7,6 +7,7 @@ import BlobImg from '../../components/BlobImg.jsx'
 import { Field, NumberInput, toNum, useUi } from '../../components/ui.jsx'
 import { db } from '../../db/db.js'
 import { insert, update, softDelete } from '../../db/repo.js'
+import { trackEvent } from '../../lib/analytics.js'
 import { useActivities, useActivityTypes, useLedgers, useMovesAll, usePlots, usePlotsAll, useProducts, useProductsAll } from '../../db/hooks.js'
 import { useGardenId } from '../../GardenContext.js'
 import { money, num, todayLocal } from '../../lib/format.js'
@@ -150,6 +151,12 @@ function ActivityForm() {
         for (const p of f.photos.filter((p) => !p.id)) await insert('photos', { gardenId, activityId: actId, blob: p.blob })
       })
       ui.toast(isEdit ? 'แก้ไขงานแล้ว' : `บันทึก${type?.name || 'งาน'}แล้ว`)
+      trackEvent('activity_saved', {
+        is_edit: isEdit,
+        has_stock: items.length > 0,
+        has_extra_cost: Boolean(toNum(f.extraCost)),
+        has_photo: f.photos.length > 0,
+      })
       nav(isEdit || dateParam ? -1 : '/')
     } finally {
       setBusy(false)

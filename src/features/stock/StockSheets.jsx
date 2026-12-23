@@ -5,6 +5,7 @@ import { db } from '../../db/db.js'
 import { insert, update, softDelete } from '../../db/repo.js'
 import { useGardenId } from '../../GardenContext.js'
 import { useUi } from '../../components/ui.jsx'
+import { trackEvent } from '../../lib/analytics.js'
 
 // ชีตฟอร์มของแท็บสต็อก ใช้ร่วมกันทั้งหน้ารายการและหน้ารายละเอียด
 // open: { kind: 'product' | 'buy' | 'adjust', initial?, productId? }
@@ -16,7 +17,10 @@ export default function StockSheets({ open, setOpen, products, ledgers, onProduc
 
   const saveMove = async (data) => {
     if (open.initial) await update('stockMoves', open.initial.id, data)
-    else await insert('stockMoves', { gardenId, ...data })
+    else {
+      await insert('stockMoves', { gardenId, ...data })
+      trackEvent(open.kind === 'buy' ? 'stock_buy_saved' : 'stock_adjust_saved')
+    }
     ui.toast(open.initial ? 'แก้ไขแล้ว' : 'บันทึกแล้ว')
     close()
   }
@@ -38,6 +42,7 @@ export default function StockSheets({ open, setOpen, products, ledgers, onProduc
           if (open.initial) await update('products', open.initial.id, data)
           else {
             const p = await insert('products', { gardenId, ...data })
+            trackEvent('stock_product_created')
             if (open.thenBuy) return setOpen({ kind: 'buy', productId: p.id })
           }
           close()

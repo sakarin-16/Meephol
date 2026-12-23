@@ -6,6 +6,7 @@ import { TourProvider } from './features/tour/Tour.jsx'
 import { useAuth } from './features/auth/AuthContext.jsx'
 import AuthModal from './features/auth/AuthModal.jsx'
 import { applyPendingUpdate, isUpdateReady, onUpdateReady } from './lib/pwaUpdate.js'
+import { trackPage } from './lib/analytics.js'
 
 export default function App() {
   const { pathname } = useLocation()
@@ -13,6 +14,7 @@ export default function App() {
   const auth = useAuth()
   const [updateReady, setUpdateReady] = useState(() => isUpdateReady())
   useEffect(() => onUpdateReady(() => setUpdateReady(true)), [])
+  useEffect(() => { trackPage(pathname) }, [pathname])
   // เลื่อนลงจนหัวข้อใหญ่ของหน้าหายไปใต้แถบบน → แสดงชื่อหน้าเล็ก ๆ กลางแถบบน
   const [head, setHead] = useState({ scrolled: false, past: false, title: '' })
   useEffect(() => {

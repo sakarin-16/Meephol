@@ -5,6 +5,7 @@ import { onDbWrite } from '../../db/repo.js'
 import { supabase, isCloudEnabled } from '../../lib/supabase.js'
 import { hasStaleSyncedData, invalidateSync, resetLocalDataForGuest, syncWithCloud } from '../../lib/sync.js'
 import { checkIsAdmin } from '../../lib/community.js'
+import { identifyUser, resetAnalytics, trackEvent } from '../../lib/analytics.js'
 
 const AuthContext = createContext(null)
 
@@ -98,6 +99,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
       setLoading(false)
       hydrateUser(u)
       if (u) {
+        identifyUser(u.id)
         runSync(u)
       } else if (!error) {
         // ไม่มี session ค้าง (เช่น ออกจากระบบจากรุ่นเก่า หรือออกจากอีกแท็บ)
@@ -114,8 +116,11 @@ export function AuthProvider({ children, onGardenSwitch }) {
       hydrateUser(u)
       if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         setAuthOpen(false)
+        identifyUser(u.id)
+        if (event === 'SIGNED_IN') trackEvent('auth_signed_in')
         if (!signingOutRef.current) runSync(u)
       } else if (event === 'SIGNED_OUT' && !signingOutRef.current) {
+        resetAnalytics()
         cleanupStaleLocalData({ force: Boolean(prevUser) })
       }
     })
@@ -239,6 +244,8 @@ export function AuthProvider({ children, onGardenSwitch }) {
       setIsAdmin(false)
       setSyncError(null)
       // ล้างข้อมูลในเครื่องและสร้างสวนทดลองว่างใหม่ทันที (กันข้อมูลค้างและกันปนข้ามบัญชี)
+      trackEvent('auth_signed_out')
+      resetAnalytics()
       const freshGardenId = await resetLocalDataForGuest()
       switchRef.current?.(freshGardenId)
     } finally {
@@ -270,6 +277,8 @@ export function AuthProvider({ children, onGardenSwitch }) {
       setProfile(null)
       setIsAdmin(false)
       setSyncError(null)
+      trackEvent('account_deleted')
+      resetAnalytics()
       const freshGardenId = await resetLocalDataForGuest()
       switchRef.current?.(freshGardenId)
     } finally {

@@ -1,6 +1,7 @@
 import { db } from '../../db/db.js'
 import { sessionTotals } from '../../lib/weigh.js'
 import { uuid } from '../../lib/uuid.js'
+import { trackEvent } from '../../lib/analytics.js'
 
 const uid = () => uuid()
 const DEFAULT_GRADES = () => [
@@ -58,6 +59,7 @@ export async function billSession(session) {
     }
     await db.bills.add(bill)
     await db.weighSessions.update(s.id, { status: 'billed', billedAt: now, updatedAt: now, grades })
+    trackEvent('weigh_bill_created')
     return bill.id
   })
 }

@@ -7,6 +7,7 @@ import { money, thaiDate, todayLocal } from '../../lib/format.js'
 import { isIOS } from '../../lib/install.js'
 import { buildReportCsv } from '../../lib/reportUtils.js'
 import { downloadFile, shareOrDownload } from '../../lib/share.js'
+import { trackEvent } from '../../lib/analytics.js'
 import { makeBillPdf, makeBillPng } from '../weigh/billPdf.js'
 
 function safeSlug(s) {
@@ -56,6 +57,7 @@ export default function ReportExportSheet({
       const blob = await makeBillPng(cardRef.current)
       const file = new File([blob], `${slug}.png`, { type: 'image/png' })
       const r = await shareOrDownload(file, undefined, `รายงานต้นทุน ${rangeLabel}`)
+      trackEvent('report_exported', { format: 'png' })
       if (r === 'downloaded') {
         ui.toast(isIOS() ? 'ดาวน์โหลดรูปสรุปรายงานแล้ว' : 'บันทึกรูปสรุปรายงานแล้ว')
       }
@@ -73,6 +75,7 @@ export default function ReportExportSheet({
       const blob = await makeBillPdf(cardRef.current)
       const file = new File([blob], `${slug}.pdf`, { type: 'application/pdf' })
       const r = await shareOrDownload(file, undefined, `รายงานต้นทุน ${rangeLabel}`)
+      trackEvent('report_exported', { format: 'pdf' })
       if (r === 'downloaded') ui.toast('ดาวน์โหลดไฟล์ PDF แล้ว')
     } catch {
       ui.toast('สร้างไฟล์ PDF ไม่สำเร็จ ลองอีกครั้ง')
@@ -97,6 +100,7 @@ export default function ReportExportSheet({
     })
     const file = new File([csv], `${slug}.csv`, { type: 'text/csv;charset=utf-8' })
     downloadFile(file)
+    trackEvent('report_exported', { format: 'csv' })
     ui.toast('ดาวน์โหลดไฟล์ CSV แล้ว (เปิดใน Excel / Google Sheets ได้เลย)')
   }
 
