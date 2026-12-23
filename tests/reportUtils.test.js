@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  activeProductBuys,
   previousPeriodRange,
   periodDelta,
   categoryBreakdown,
@@ -138,6 +139,23 @@ describe('annotatePurchaseHistory', () => {
     const res = annotatePurchaseHistory([{ id: 'only', date: '2026-12-01', qty: 5, totalPrice: 500 }])
     expect(res[0].isLowest).toBe(false)
     expect(res[0].direction).toBe('none')
+  })
+})
+
+describe('activeProductBuys', () => {
+  it('excludes purchases of soft-deleted products and soft-deleted moves', () => {
+    const products = [
+      { id: 'p-live', name: 'ปุ๋ยใหม่', deletedAt: null },
+      { id: 'p-del', name: 'ตรากระต่าย', deletedAt: 1700000000000 },
+    ]
+    const moves = [
+      { id: 'm1', productId: 'p-live', type: 'buy', totalPrice: 500, deletedAt: null },
+      { id: 'm2', productId: 'p-live', type: 'buy', totalPrice: 300, deletedAt: 1700000000000 },
+      { id: 'm3', productId: 'p-del', type: 'buy', totalPrice: 14512, deletedAt: null },
+      { id: 'm4', productId: 'p-live', type: 'use', totalPrice: 0, deletedAt: null },
+    ]
+    const res = activeProductBuys(moves, products)
+    expect(res.map((m) => m.id)).toEqual(['m1'])
   })
 })
 

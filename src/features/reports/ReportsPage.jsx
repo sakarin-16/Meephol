@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useActivities, useActivityTypes, useCostLines, useGarden, useMovesAll, usePlots, usePlotsAll, useProductsAll } from '../../db/hooks.js'
 import { costReport, CATEGORIES } from '../../lib/costs.js'
 import {
+  activeProductBuys,
   annotatePurchaseHistory,
   categoryBreakdown,
   periodDelta,
@@ -65,11 +66,12 @@ export default function ReportsPage() {
 
     const yearRep = costReport(lines, { from: `${chartYear}-01-01`, to: `${chartYear}-12-31`, plots: plotsAll })
     const inRange = (d) => d >= range.from && d <= range.to
-    const buys = moves.filter((m) => !m.deletedAt && m.type === 'buy')
+    const activeProducts = products.filter((p) => !p.deletedAt)
+    const buys = activeProductBuys(moves, products)
     const buyMonthly = Array(12).fill(0)
     buys.filter((m) => m.date.startsWith(String(chartYear))).forEach((m) => (buyMonthly[Number(m.date.slice(5, 7)) - 1] += m.totalPrice))
     const buysInRange = buys.filter((m) => inRange(m.date))
-    const priceHistory = products
+    const priceHistory = activeProducts
       .map((p) => ({ p, buys: annotatePurchaseHistory(buys.filter((m) => m.productId === p.id)) }))
       .filter((x) => x.buys.length)
 

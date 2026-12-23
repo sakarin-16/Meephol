@@ -159,6 +159,14 @@ export function plotDrilldownItems(lines = [], { plotId, from, to, activities = 
 }
 
 /**
+ * กรองรายการซื้อเข้าเฉพาะสินค้าที่ยังใช้งานอยู่ (ไม่รวมสินค้าที่ถูกลบแล้ว)
+ */
+export function activeProductBuys(moves = [], products = []) {
+  const activeIds = new Set(products.filter((p) => !p.deletedAt).map((p) => p.id))
+  return moves.filter((m) => !m.deletedAt && m.type === 'buy' && activeIds.has(m.productId))
+}
+
+/**
  * วิเคราะห์ประวัติราคาซื้อต่อหน่วยของสินค้า: เทียบขึ้น/ลงจากครั้งก่อน และติดป้ายราคาต่ำสุด
  */
 export function annotatePurchaseHistory(buys = []) {

@@ -1,6 +1,7 @@
 import ProductForm from './ProductForm.jsx'
 import PurchaseForm from './PurchaseForm.jsx'
 import AdjustForm from './AdjustForm.jsx'
+import { db } from '../../db/db.js'
 import { insert, update, softDelete } from '../../db/repo.js'
 import { useGardenId } from '../../GardenContext.js'
 import { useUi } from '../../components/ui.jsx'
@@ -42,9 +43,30 @@ export default function StockSheets({ open, setOpen, products, ledgers, onProduc
           close()
         }}
         onDelete={open.initial && (async () => {
-          const ok = await ui.confirm({ title: `ลบ "${open.initial.name}"?`, text: 'ประวัติการซื้อและการใช้เดิมยังคิดต้นทุนในรายงานตามเดิม', ok: 'ลบสินค้า', danger: true })
+          const prodId = open.initial.id
+          const prodMoves = await db.stockMoves.where({ productId: prodId }).filter((m) => !m.deletedAt).toArray()
+          let usedInActiveAct = false
+          for (const m of prodMoves) {
+            if (m.type === 'use' && m.activityId) {
+              const act = await db.activities.get(m.activityId)
+              if (act && !act.deletedAt) { usedInActiveAct = true; break }
+            }
+          }
+          const ok = await ui.confirm({
+            title: `ลบ "${open.initial.name}"?`,
+            text: usedInActiveAct
+              ? 'สินค้านี้เคยถูกใช้ในงานที่ยังเก็บไว้ ต้นทุนของงานเก่ายังอยู่ครบ แต่จะซ่อนออกจากสต็อกและรายการซื้อเข้า'
+              : 'สินค้าและประวัติการซื้อ/ปรับยอดทั้งหมดของสินค้านี้จะถูกลบออกจากสต็อกและรายงาน',
+            ok: 'ลบสินค้า',
+            danger: true,
+          })
           if (!ok) return
-          await softDelete('products', open.initial.id)
+          await db.transaction('rw', db.products, db.stockMoves, async () => {
+            await softDelete('products', prodId)
+            if (!usedInActiveAct) {
+              for (const m of prodMoves) await softDelete('stockMoves', m.id)
+            }
+          })
           close()
           onProductDeleted?.()
         })}
