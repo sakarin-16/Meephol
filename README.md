@@ -2,11 +2,11 @@
 
 สมุดบันทึกสวนสำหรับชาวสวนผลไม้ไทย ใช้งานออฟไลน์ในสวนได้ 100% (PWA ติดตั้งลงหน้าจอโฮมมือถือได้) พร้อมระบบสมัครสมาชิกฟรี (Google / อีเมล) เพื่อซิงก์ข้อมูลข้ามเครื่อง ชั่งผลผลิตดูพร้อมกัน 2 จอแบบเรียลไทม์ และชุมชนชาวสวนสำหรับพูดคุยและลงประกาศ
 
-- **เว็บจริง (HTTPS):** `https://meephol.toktor16.workers.dev`
+- **เว็บจริง (HTTPS):** `https://meephol.com` (โดเมนสำรองเดิม: `https://meephol.toktor16.workers.dev`)
 - **GitHub Repository:** `https://github.com/sakarin-16/Meephol`
 - **Supabase Project:** `meephon` (Ref: `uepbehynfqhdvdkulvdg`, Org: `MeePhol`, Region: `ap-southeast-1` Singapore)
 - **Cloudflare Deployment:** Cloudflare Workers Static Assets (`wrangler.jsonc` → `dist/`)
-- **รุ่นปัจจุบัน:** `0.6.2` (ประทับรหัสวัน-เวลาบิลด์ตามเวลาไทยอัตโนมัติใน `vite.config.js`)
+- **รุ่นปัจจุบัน:** `0.7.4` (ประทับรหัสวัน-เวลาบิลด์ตามเวลาไทยอัตโนมัติใน `vite.config.js`)
 
 ---
 

@@ -5,11 +5,12 @@ import Icon from '../../components/Icon.jsx'
 import Sheet from '../../components/Sheet.jsx'
 import { useUi } from '../../components/ui.jsx'
 import { buildLiveShareUrl } from '../../lib/liveWeigh.js'
+import { publicOrigin } from '../../config.js'
 
 export default function LiveShareSheet({ live, onClose }) {
   const ui = useUi()
   const [qrUrl, setQrUrl] = useState('')
-  const shareUrl = live.roomCode ? buildLiveShareUrl(window.location.origin, live.roomCode) : ''
+  const shareUrl = live.roomCode ? buildLiveShareUrl(publicOrigin(), live.roomCode) : ''
   const prettyCode = live.roomCode ? `${live.roomCode.slice(0, 3)} ${live.roomCode.slice(3)}` : ''
 
   useEffect(() => {

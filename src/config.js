@@ -9,6 +9,17 @@ export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSIO
 export const APP_BUILD = typeof __BUILD_STAMP__ !== 'undefined' ? __BUILD_STAMP__ : ''
 export const APP_VERSION_LABEL = APP_BUILD ? `${APP_VERSION} (${APP_BUILD})` : APP_VERSION
 
+// โดเมนหลักสำหรับปุ่มแชร์แอปและลิงก์ชั่งสด (แม้เปิดจากลิงก์ .workers.dev เดิมก็แชร์เป็น meephol.com)
+export const PUBLIC_APP_URL = 'https://meephol.com'
+export function publicOrigin() {
+  if (typeof window === 'undefined') return PUBLIC_APP_URL
+  const host = window.location.hostname
+  if (host === 'localhost' || host === '127.0.0.1' || /^192\.168\.|^10\./.test(host)) {
+    return window.location.origin
+  }
+  return PUBLIC_APP_URL
+}
+
 // ช่องทางติดต่อผู้ดูแลแอป (เว้นว่าง = ไม่แสดงปุ่มนั้น)
 // line: ลิงก์เต็ม https://line.me/ti/p/... หรือ LINE ID (เช่น '@meephon') · phone: เบอร์โทร · facebook: ลิงก์เพจ · email
 export const CONTACT = {

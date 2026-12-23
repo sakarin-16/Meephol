@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import Sheet from '../../components/Sheet.jsx'
 import { useUi } from '../../components/ui.jsx'
-import { APP_VERSION, APP_VERSION_LABEL, CONTACT } from '../../config.js'
+import { APP_VERSION, APP_VERSION_LABEL, CONTACT, publicOrigin } from '../../config.js'
 import { useTour } from '../tour/Tour.jsx'
 import { TOURS } from '../tour/tours.js'
 import { Group, Row, Switch } from '../../components/ListGroup.jsx'
@@ -39,7 +39,7 @@ export function useAppActions() {
     } else setInstallHelp(true)
   }
 
-  const appUrl = window.location.origin
+  const appUrl = publicOrigin()
   const shareApp = async () => {
     const data = { title: 'มีผล — สมุดบันทึกสวน', text: 'แอปจดงานสวน ตัดสต็อกปุ๋ยยา คิดต้นทุน และชั่งออกบิล', url: appUrl }
     try {
