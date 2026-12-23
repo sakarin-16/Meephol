@@ -28,6 +28,7 @@ export default function PlotsPage() {
   const [q, setQ] = useState('') // ช่องค้นหา: ชื่อสถานที่หรือพิกัด
   const [found, setFound] = useState(null) // null = ยังไม่ได้ค้น · [] = ไม่พบ · [...] = ผลลัพธ์
   const [searching, setSearching] = useState(false)
+  const [hintHidden, setHintHidden] = useState(false)
 
   if (!garden || !plots) return <div className="map-shell" />
   const selected = plots.find((p) => p.id === selectedId)
@@ -183,8 +184,11 @@ export default function PlotsPage() {
               <Icon name="plus" />วาดแปลง
             </button>
           </div>
-          {plots.length === 0 && !garden.center && (
-            <div className="map-hint">กด <b>ตำแหน่งของฉัน</b> เมื่ออยู่ที่สวน หรือเลื่อนแผนที่ไปที่สวน แล้วกด <b>วาดแปลง</b></div>
+          {plots.length === 0 && !hintHidden && (
+            <div className="map-hint">
+              <span className="grow">กด <b>ตำแหน่งของฉัน</b> เมื่ออยู่ที่สวน หรือเลื่อนแผนที่ไปที่สวน แล้วกด <b>วาดแปลง</b></span>
+              <button type="button" className="map-hint-x" aria-label="ซ่อนคำแนะนำ" onClick={() => setHintHidden(true)}>×</button>
+            </div>
           )}
         </>
       )}

@@ -165,7 +165,12 @@ export default function SettingsPage() {
                 onBlur={(e) => e.target.value.trim() && db.gardens.update(gardenId, { name: e.target.value.trim(), updatedAt: Date.now() })} />
             </Row>
           </Group>
-          <Group title="สำรองข้อมูล" footer="ข้อมูลทั้งหมดอยู่ในเครื่องนี้เท่านั้น ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ต้องใช้ไฟล์สำรองกู้คืน">
+          <Group
+            title="สำรองข้อมูล"
+            footer={auth?.user
+              ? 'ข้อมูลซิงก์ขึ้นคลาวด์อัตโนมัติแล้ว สามารถดาวน์โหลดไฟล์สำรอง JSON เก็บไว้อีกชั้นได้'
+              : 'ข้อมูลทั้งหมดอยู่ในเครื่องนี้เท่านั้น ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ต้องใช้ไฟล์สำรองกู้คืน'}
+          >
             <Row icon="share" tint="green" title="สำรองข้อมูล" sub={`ล่าสุด: ${lastBackup ? thaiDate(ymd(new Date(lastBackup))) : 'ยังไม่เคย'}`} onClick={backup} />
             <Row icon="undo" tint="gold" title="กู้คืนจากไฟล์" onClick={() => fileRef.current.click()} />
           </Group>

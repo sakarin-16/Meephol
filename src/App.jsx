@@ -53,7 +53,7 @@ export default function App() {
           <div className="head-actions">
             {auth?.cloudEnabled && !auth.loading && (
               auth.user ? (
-                <Link to="/settings" className="auth-pill signed" aria-label="บัญชีและการตั้งค่า">
+                <Link to="/settings" className="auth-pill signed" aria-label="บัญชีและสวน">
                   <span className={`sync-dot ${auth.syncing ? 'spin' : ''}`} aria-hidden="true" />
                   {auth.avatarUrl ? <img src={auth.avatarUrl} alt="" className="auth-avatar-img" /> : <span>{userInitial}</span>}
                 </Link>
@@ -63,7 +63,7 @@ export default function App() {
                 </button>
               )
             )}
-            <Link to="/settings" className="icon-btn" aria-label="ตั้งค่า" data-tour="head-settings"><Icon name="gear" /></Link>
+            <Link to="/settings?tab=app" className="icon-btn" aria-label="แอปและคู่มือ" data-tour="head-settings"><Icon name="gear" /></Link>
           </div>
         </header>
         {updateReady && (

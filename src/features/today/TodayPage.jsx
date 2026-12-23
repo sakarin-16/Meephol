@@ -22,6 +22,9 @@ export default function TodayPage() {
   const auth = useAuth()
   const [hideGuestBar, setHideGuestBar] = useState(() => sessionStorage.getItem('hideGuestBar') === '1')
   const [announce, setAnnounce] = useState(null)
+  const [dismissedAnnounceId, setDismissedAnnounceId] = useState(() => {
+    try { return localStorage.getItem('dismissedAnnounceId') || '' } catch { return '' }
+  })
   const lastBackup = useLiveQuery(async () => (await db.settings.get('lastBackupAt'))?.value ?? null, [])
   const today = todayLocal()
 
@@ -58,15 +61,29 @@ export default function TodayPage() {
         </div>
       </div>
 
-      {announce && (
-        <Link to="/posts" className="announce-card">
-          <span className="announce-ico" aria-hidden="true">📢</span>
-          <span className="announce-text">
-            <b>ประกาศจากผู้ดูแล · กดอ่าน</b>
-            <small>{announce.body}</small>
-          </span>
-          <span className="announce-chev" aria-hidden="true"><Icon name="chevron" size={19} /></span>
-        </Link>
+      {announce && announce.id !== dismissedAnnounceId && (
+        <div className="announce-card">
+          <Link to="/posts" className="announce-main">
+            <span className="announce-ico" aria-hidden="true">📢</span>
+            <span className="announce-text">
+              <b>ประกาศจากผู้ดูแล · กดอ่าน</b>
+              <small>{announce.body}</small>
+            </span>
+            <span className="announce-chev" aria-hidden="true"><Icon name="chevron" size={19} /></span>
+          </Link>
+          <button
+            type="button"
+            className="announce-x"
+            aria-label="ซ่อนประกาศนี้"
+            title="ซ่อนประกาศนี้"
+            onClick={() => {
+              try { localStorage.setItem('dismissedAnnounceId', announce.id) } catch { /* ignore */ }
+              setDismissedAnnounceId(announce.id)
+            }}
+          >
+            ×
+          </button>
+        </div>
       )}
 
       {needBackup && (

@@ -32,10 +32,23 @@ export default function StockPage() {
           <h1>สต็อก</h1>
           <p className="muted small" data-tour="stock-value">มูลค่าคงเหลือ {money(total)} บาท</p>
         </div>
-        <div className="row">
-          <button className="btn" data-tour="stock-adjust" onClick={() => setOpen({ kind: 'adjust' })} disabled={!products.length}>ปรับยอด</button>
-          <button className="btn" data-tour="stock-add" onClick={() => setOpen({ kind: 'product' })}><Icon name="plus" size={18} />สินค้า</button>
-        </div>
+      </div>
+
+      <div className="stock-actions">
+        <button
+          type="button"
+          className="btn btn-primary grow"
+          data-tour="stock-buy"
+          onClick={() => setOpen(products.length ? { kind: 'buy' } : { kind: 'product', thenBuy: true })}
+        >
+          <Icon name="plus" size={18} />ซื้อเข้า
+        </button>
+        <button type="button" className="btn grow" data-tour="stock-add" onClick={() => setOpen({ kind: 'product' })}>
+          <Icon name="plus" size={18} />สินค้า
+        </button>
+        <button type="button" className="btn btn-soft" data-tour="stock-adjust" onClick={() => setOpen({ kind: 'adjust' })} disabled={!products.length}>
+          ปรับยอด
+        </button>
       </div>
 
       {products.length === 0 ? (
@@ -75,9 +88,6 @@ export default function StockPage() {
         ))
       )}
 
-      {products.length > 0 && (
-        <button className="fab" data-tour="stock-buy" onClick={() => setOpen({ kind: 'buy' })}><Icon name="plus" />ซื้อเข้า</button>
-      )}
       <StockSheets open={open} setOpen={setOpen} products={products} ledgers={ledgers} />
     </section>
   )

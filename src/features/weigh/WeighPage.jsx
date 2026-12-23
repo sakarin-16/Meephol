@@ -113,11 +113,15 @@ export default function WeighPage() {
           <Icon name="edit" size={14} />
         </button>
         <span className="grow" />
-        <button className={`icon-btn icon-pill ${voice ? 'on' : ''}`} aria-label={voice ? 'ปิดเสียงอ่าน' : 'เปิดเสียงอ่าน'} aria-pressed={voice}
+        <button type="button" className={`weigh-pill ${voice ? 'on' : ''}`} aria-label={voice ? 'ปิดเสียงอ่าน' : 'เปิดเสียงอ่าน'} aria-pressed={voice}
           onClick={() => { setVoice(!voice); setSetting('weighVoice', !voice) }}>
-          <Icon name={voice ? 'speaker' : 'mute'} />
+          <Icon name={voice ? 'speaker' : 'mute'} size={17} />
+          <span>เสียง</span>
         </button>
-        <Link to="/weigh/bills" className="icon-btn icon-pill" aria-label="บิลเก่า"><Icon name="file" /></Link>
+        <Link to="/weigh/bills" className="weigh-pill">
+          <Icon name="file" size={17} />
+          <span>บิลเก่า</span>
+        </Link>
       </div>
 
       <div className="type-chips" data-tour="weigh-grades">
@@ -149,7 +153,16 @@ export default function WeighPage() {
 
       <div className="last5">
         {last5.length === 0 ? <span className="muted small">ยังไม่มีตะกร้าในรอบนี้</span> : last5.map((b, i) => (
-          <span key={b.id} className={`last-chip ${i === 0 ? 'newest' : ''}`}>{num(netWeight(b.scaleKg, b.tareKg))}<small>{gradeName(b.gradeId)}</small></span>
+          <button
+            key={b.id}
+            type="button"
+            className={`last-chip ${i === 0 ? 'newest' : ''}`}
+            title="แตะเพื่อดูหรือแก้ไขตะกร้า"
+            onClick={() => setSheet({ kind: 'table' })}
+          >
+            {num(netWeight(b.scaleKg, b.tareKg))}
+            <small>{gradeName(b.gradeId)}</small>
+          </button>
         ))}
       </div>
 
