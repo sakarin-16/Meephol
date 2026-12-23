@@ -2,33 +2,33 @@ import { NavLink } from 'react-router'
 import Icon from './Icon.jsx'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 
-const TABS = [
-  ['/', 'today', 'วันนี้'],
-  ['/plots', 'map', 'แปลง'],
-  ['/stock', 'box', 'สต็อก'],
-  ['/reports', 'chart', 'รายงาน'],
-  ['/weigh', 'scale', 'ชั่ง'],
-]
-
 export default function BottomNav() {
   const auth = useAuth()
   const initial = (auth?.displayName || auth?.user?.email || 'U').trim().charAt(0).toUpperCase()
+  const mainTabs = [
+    ['/', 'today', 'วันนี้'],
+    ['/stock', 'box', 'สต็อก'],
+    ['/reports', 'chart', 'รายงาน'],
+    ...(auth?.cloudEnabled ? [['/posts', 'chat', 'ชุมชน']] : []),
+  ]
   return (
     <nav className="bottom-nav" aria-label="เมนูหลัก" data-tour="nav">
-      {TABS.map(([to, icon, label]) => (
+      {mainTabs.map(([to, icon, label]) => (
         <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
           <Icon name={icon} />
           <span>{label}</span>
         </NavLink>
       ))}
-      {/* จอคอม: เมนูด้านซ้ายมีชุมชน ตั้งค่า และบัญชีด้วย */}
-      {auth?.cloudEnabled && (
-        <NavLink to="/posts" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`}>
-          <Icon name="chat" />
-          <span>โพสต์ชุมชน</span>
-        </NavLink>
-      )}
-      <NavLink to="/settings" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`} data-tour="head-settings">
+      {/* จอคอม: เมนูด้านซ้ายมีทางลัด แผนที่แปลง ชั่งผลผลิต ตั้งค่า และบัญชีด้วย */}
+      <NavLink to="/plots" className={({ isActive }) => `desk-only desk-sep ${isActive ? 'on' : ''}`}>
+        <Icon name="map" />
+        <span>แผนที่แปลง</span>
+      </NavLink>
+      <NavLink to="/weigh" className={({ isActive }) => `desk-only ${isActive ? 'on' : ''}`}>
+        <Icon name="scale" />
+        <span>ชั่งผลผลิต</span>
+      </NavLink>
+      <NavLink to="/settings" className={({ isActive }) => `desk-only desk-sep ${isActive ? 'on' : ''}`} data-tour="head-settings">
         <Icon name="gear" />
         <span>ตั้งค่า</span>
       </NavLink>

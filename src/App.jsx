@@ -42,12 +42,6 @@ export default function App() {
               <img className="brand-logo dark" src="/brand/logo-dark.png" alt="" />
               <span className="brand-latin" aria-hidden="true"><i>✦</i>MEEPHOL<i>✦</i></span>
             </Link>
-            {auth?.cloudEnabled && (
-              <Link to="/posts" className={`head-posts-pill ${pathname.startsWith('/posts') ? 'on' : ''}`}>
-                <Icon name="chat" size={17} />
-                <span>โพสต์</span>
-              </Link>
-            )}
           </div>
           <span className="head-title" aria-hidden="true">{head.title}</span>
           <div className="head-actions">
