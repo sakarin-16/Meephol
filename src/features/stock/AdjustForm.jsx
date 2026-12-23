@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import Sheet from '../../components/Sheet.jsx'
 import DateField from '../../components/DateField.jsx'
+import ProductPicker from '../../components/ProductPicker.jsx'
 import { Field, NumberInput, toNum } from '../../components/ui.jsx'
 import { num, todayLocal } from '../../lib/format.js'
+import { sortProductsTh } from '../../lib/productFilter.js'
 
 // ปรับยอดตามที่นับได้จริง (ไม่เปลี่ยนราคาเฉลี่ย ไม่คิดเป็นต้นทุนแปลง)
 export default function AdjustForm({ products, ledgers, productId, initial, onSave, onDelete, onClose }) {
-  const [pid, setPid] = useState(initial?.productId || productId || products[0]?.id || '')
+  const sorted = sortProductsTh(products)
+  const [pid, setPid] = useState(initial?.productId || productId || sorted[0]?.id || '')
   const product = products.find((p) => p.id === pid)
   const onHand = ledgers?.get(pid)?.onHand ?? 0
   const [counted, setCounted] = useState(initial ? '' : '')
@@ -39,9 +42,13 @@ export default function AdjustForm({ products, ledgers, productId, initial, onSa
       }
     >
       <Field label="สินค้า">
-        <select value={pid} onChange={(e) => setPid(e.target.value)} disabled={!!initial}>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <ProductPicker
+          products={products}
+          value={pid}
+          ledgers={ledgers}
+          disabled={!!initial}
+          onChange={setPid}
+        />
       </Field>
       {initial ? (
         <Field label={`เพิ่ม/ลด (${product?.unit}) ใส่ลบเมื่อของหาย`}>

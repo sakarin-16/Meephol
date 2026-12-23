@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import Icon from '../../components/Icon.jsx'
 import DateField from '../../components/DateField.jsx'
 import BlobImg from '../../components/BlobImg.jsx'
+import ProductPicker from '../../components/ProductPicker.jsx'
 import { Field, NumberInput, toNum, useUi } from '../../components/ui.jsx'
 import { db } from '../../db/db.js'
 import { insert, update, softDelete } from '../../db/repo.js'
@@ -227,11 +228,14 @@ function ActivityForm() {
                 return (
                   <div key={it.key} className="item-card">
                     <div className="row">
-                      <select className="input grow" value={it.productId} onChange={(e) => setItem(it.key, { productId: e.target.value, unit: '' })} aria-label="สินค้า">
-                        <option value="">เลือกสินค้า…</option>
-                        {products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                        {p?.deletedAt && <option value={p.id} disabled>{p.name} (ลบแล้ว)</option>}
-                      </select>
+                      <ProductPicker
+                        className="grow"
+                        products={products}
+                        value={it.productId}
+                        selectedProduct={p}
+                        ledgers={ledgers}
+                        onChange={(pid) => setItem(it.key, { productId: pid, unit: '' })}
+                      />
                       <button type="button" className="icon-btn" onClick={() => set('items', f.items.filter((x) => x.key !== it.key))} aria-label="เอาออก"><Icon name="close" size={18} /></button>
                     </div>
                     {p && (

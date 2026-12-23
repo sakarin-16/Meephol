@@ -484,6 +484,43 @@ a.list-item::after {
 .stock-actions { display: flex; gap: 8px; align-items: center; }
 .stock-actions .btn { min-height: 46px; padding: 0 14px; }
 .btn-soft { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+.search-box {
+  display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 8px 0 14px;
+  border-radius: 14px; background: var(--card); border: 1px solid var(--line-strong); color: var(--muted);
+}
+.search-box:focus-within { border-color: var(--leaf); outline: 2px solid color-mix(in srgb, var(--leaf) 35%, transparent); }
+.search-box input {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px;
+  padding: 10px 0; outline: none;
+}
+.search-x {
+  width: 32px; height: 32px; border-radius: 999px; border: 0; flex: none;
+  background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer;
+}
+.picker-trigger {
+  width: 100%; min-height: 48px; padding: 10px 12px 10px 14px; border-radius: 14px;
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--ink);
+  display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; font-size: 16px; cursor: pointer;
+}
+.picker-trigger.placeholder { color: var(--muted); }
+.picker-trigger:disabled { opacity: .65; cursor: not-allowed; background: var(--surface); }
+.picker-trigger:not(:disabled):active { background: var(--press); }
+.picker-val { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.picker-chev { color: var(--muted); flex: none; display: inline-grid; place-items: center; transform: rotate(90deg); }
+.picker-list { max-height: 52vh; overflow-y: auto; }
+.picker-item { align-items: center; gap: 10px; }
+.picker-item.on { background: var(--green-l); }
+.picker-thumb, .picker-thumb-empty {
+  width: 38px; height: 38px; border-radius: 10px; flex: none; object-fit: cover;
+}
+.picker-thumb-empty {
+  display: grid; place-items: center; background: var(--surface); color: var(--muted); border: 1px solid var(--line);
+}
+.picker-text { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
+.picker-text b { font-size: 15px; overflow-wrap: anywhere; }
+.picker-text small { font-size: 12.5px; }
+.picker-check { color: var(--green-d); flex: none; display: inline-grid; place-items: center; }
+.picker-empty { text-align: center; padding: 18px 8px; }
 .tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tool-card {
   display: flex; align-items: center; gap: 12px; padding: 13px 14px; min-height: 68px;

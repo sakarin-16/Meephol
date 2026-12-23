@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import Sheet from '../../components/Sheet.jsx'
 import DateField from '../../components/DateField.jsx'
+import ProductPicker from '../../components/ProductPicker.jsx'
 import { Field, NumberInput, toNum } from '../../components/ui.jsx'
 import { money, todayLocal } from '../../lib/format.js'
+import { sortProductsTh } from '../../lib/productFilter.js'
 import { toBase } from '../../lib/stock.js'
 import { unitsOf } from './units.js'
 
 // ซื้อเข้า (สร้างใหม่หรือแก้รายการเดิม)
-export default function PurchaseForm({ products, initial, productId, onSave, onDelete, onClose, onNewProduct }) {
-  const [pid, setPid] = useState(initial?.productId || productId || products[0]?.id || '')
+export default function PurchaseForm({ products, ledgers, initial, productId, onSave, onDelete, onClose, onNewProduct }) {
+  const sorted = sortProductsTh(products)
+  const [pid, setPid] = useState(initial?.productId || productId || sorted[0]?.id || '')
   const product = products.find((p) => p.id === pid)
   const [unit, setUnit] = useState(initial?.enteredUnit || product?.unit || '')
   const [qty, setQty] = useState(initial ? String(initial.enteredQty ?? initial.qty) : '')
@@ -41,9 +44,14 @@ export default function PurchaseForm({ products, initial, productId, onSave, onD
       }
     >
       <Field label="สินค้า">
-        <select value={pid} onChange={(e) => { setPid(e.target.value); setUnit('') }} disabled={!!initial}>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <ProductPicker
+          products={products}
+          value={pid}
+          ledgers={ledgers}
+          disabled={!!initial}
+          onChange={(id) => { setPid(id); setUnit('') }}
+          onNewProduct={!initial ? onNewProduct : undefined}
+        />
       </Field>
       {!initial && onNewProduct && <button type="button" className="btn btn-ghost link-btn" onClick={onNewProduct}>+ เพิ่มสินค้าใหม่</button>}
       <div className="grid-2">

@@ -4,6 +4,7 @@ import Icon from '../../components/Icon.jsx'
 import { EmptyState } from '../../components/ui.jsx'
 import { useLedgers, useProducts } from '../../db/hooks.js'
 import { money } from '../../lib/format.js'
+import { filterProducts, sortProductsTh } from '../../lib/productFilter.js'
 import { collectCategories, fmtQty } from './units.js'
 import StockSheets from './StockSheets.jsx'
 
@@ -17,12 +18,14 @@ export default function StockPage() {
   const products = useProducts()
   const ledgers = useLedgers()
   const [open, setOpen] = useState(null)
+  const [q, setQ] = useState('')
   if (!products || !ledgers) return <section className="page" />
 
   const total = products.reduce((s, p) => s + (ledgers.get(p.id)?.value || 0), 0)
-  const categories = collectCategories(products)
+  const filtered = q.trim() ? filterProducts(products, q) : sortProductsTh(products)
+  const categories = collectCategories(filtered)
   const groups = categories
-    .map((c) => [c, products.filter((p) => (p.category || 'อื่น ๆ') === c).sort((a, b) => a.name.localeCompare(b.name, 'th'))])
+    .map((c) => [c, filtered.filter((p) => (p.category || 'อื่น ๆ') === c)])
     .filter(([, l]) => l.length)
 
   return (
@@ -51,11 +54,35 @@ export default function StockPage() {
         </button>
       </div>
 
+      {products.length > 0 && (
+        <div className="search-box">
+          <Icon name="search" size={18} />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="ค้นหาชื่อปุ๋ย ยา สูตร หรือสารออกฤทธิ์..."
+            aria-label="ค้นหาสินค้าในสต็อก"
+            autoComplete="off"
+          />
+          {q && (
+            <button type="button" className="search-x" onClick={() => setQ('')} aria-label="ล้างคำค้น">
+              <Icon name="close" size={16} />
+            </button>
+          )}
+        </div>
+      )}
+
       {products.length === 0 ? (
         <div className="card">
           <EmptyState title="ยังไม่มีปุ๋ยหรือยาในสต็อก">
             <p className="small">เพิ่มสินค้าแล้วบันทึกการซื้อ ระบบจะคิดราคาเฉลี่ยและตัดสต็อกตอนใช้งานให้</p>
             <button className="btn btn-primary" onClick={() => setOpen({ kind: 'product', thenBuy: true })}>+ เพิ่มสินค้าแรก</button>
+          </EmptyState>
+        </div>
+      ) : groups.length === 0 ? (
+        <div className="card">
+          <EmptyState title={`ไม่พบสินค้า “${q.trim()}”`}>
+            <button type="button" className="btn" onClick={() => setQ('')}>ล้างคำค้นหา</button>
           </EmptyState>
         </div>
       ) : (

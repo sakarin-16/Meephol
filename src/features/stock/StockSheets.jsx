@@ -82,6 +82,7 @@ export default function StockSheets({ open, setOpen, products, ledgers, onProduc
     return (
       <PurchaseForm
         products={products}
+        ledgers={ledgers}
         initial={open.initial}
         productId={open.productId}
         onClose={close}
