@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
 
 export default function Sheet({ title, onClose, children, footer, wide }) {
@@ -37,7 +38,7 @@ export default function Sheet({ title, onClose, children, footer, wide }) {
       setTimeout(() => onClose?.(), 180)
     } else el.style.transform = ''
   }
-  return (
+  const content = (
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
       <div className="sheet-scrim" onClick={onClose} />
       <div ref={sheet} className={`sheet ${wide ? 'wide' : ''}`}>
@@ -53,4 +54,5 @@ export default function Sheet({ title, onClose, children, footer, wide }) {
       </div>
     </div>
   )
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content
 }
