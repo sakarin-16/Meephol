@@ -147,6 +147,39 @@ export default function SettingsPage() {
                       ui.toast('ออกจากระบบและล้างข้อมูลบนเครื่องนี้แล้ว')
                     }}
                   />
+                  <Row
+                    icon="trash"
+                    tint="gray"
+                    title="ลบบัญชีและข้อมูลทั้งหมด"
+                    sub="ลบถาวรทั้งคลาวด์และในเครื่อง (กู้คืนไม่ได้)"
+                    danger
+                    onClick={async () => {
+                      if (auth.signingOut) return
+                      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                        return ui.toast('ต้องเชื่อมต่ออินเทอร์เน็ตก่อนลบบัญชี')
+                      }
+                      const step1 = await ui.confirm({
+                        title: 'ลบบัญชีและข้อมูลทั้งหมด?',
+                        text: 'ข้อมูลสวน แปลง สต็อก บิล โพสต์ชุมชน และบัญชีของคุณจะถูกลบถาวรทั้งบนคลาวด์และในเครื่องนี้ หากอยากเก็บไว้แนะนำกด “สำรองข้อมูล” ก่อน',
+                        ok: 'ดำเนินการต่อ',
+                        danger: true,
+                      })
+                      if (!step1) return
+                      const step2 = await ui.confirm({
+                        title: 'ยืนยันลบบัญชีถาวร?',
+                        text: 'เมื่อลบแล้วจะไม่สามารถกู้คืนบัญชีหรือข้อมูลเดิมได้อีก',
+                        ok: 'ยืนยันลบบัญชี',
+                        danger: true,
+                      })
+                      if (!step2) return
+                      try {
+                        await auth.deleteAccount()
+                        ui.toast('ลบบัญชีและข้อมูลทั้งหมดเรียบร้อยแล้ว')
+                      } catch (e) {
+                        ui.toast(e?.message || 'ลบบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง')
+                      }
+                    }}
+                  />
                 </>
               ) : (
                 <Row

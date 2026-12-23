@@ -167,12 +167,19 @@ export async function syncWithCloud(user) {
     const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || null
 
     // 1. Ensure profile exists (never overwrite user's custom display_name / avatar_url)
-    await supabase.from('profiles').upsert({
+    let pendingPrivacyAt = null
+    try { pendingPrivacyAt = typeof localStorage !== 'undefined' ? localStorage.getItem('pendingPrivacyAcceptedAt') : null } catch { /* ignore */ }
+    const profilePayload = {
       id: ownerId,
       display_name: displayName,
       avatar_url: avatarUrl,
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'id', ignoreDuplicates: true })
+    }
+    if (pendingPrivacyAt) profilePayload.privacy_accepted_at = pendingPrivacyAt
+    const { error: profErr } = await supabase.from('profiles').upsert(profilePayload, { onConflict: 'id', ignoreDuplicates: true })
+    if (!profErr && pendingPrivacyAt) {
+      try { localStorage.removeItem('pendingPrivacyAcceptedAt') } catch { /* ignore */ }
+    }
     if (isCancelled()) return { ok: false, cancelled: true }
 
     // 2. Fetch cloud gardens & records for this user

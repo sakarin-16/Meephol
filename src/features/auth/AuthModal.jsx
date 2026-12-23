@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Sheet from '../../components/Sheet.jsx'
 import { Field, useUi } from '../../components/ui.jsx'
+import { PrivacyPolicyContent } from '../legal/PrivacyPolicy.jsx'
 import { useAuth } from './AuthContext.jsx'
 
 function GoogleIcon() {
@@ -21,15 +22,26 @@ export default function AuthModal() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [accepted, setAccepted] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [notice, setNotice] = useState('')
 
   if (!authOpen) return null
 
+  const rememberConsent = () => {
+    try { localStorage.setItem('pendingPrivacyAcceptedAt', new Date().toISOString()) } catch { /* ignore */ }
+  }
+
   const onGoogle = async () => {
     setErr('')
     setNotice('')
+    if (mode === 'signup' && !accepted) {
+      setErr('กรุณาติ๊กรับทราบนโยบายความเป็นส่วนตัวก่อนสมัครสมาชิก')
+      return
+    }
+    if (mode === 'signup') rememberConsent()
     setBusy(true)
     try {
       await signInWithGoogle()
@@ -43,6 +55,10 @@ export default function AuthModal() {
     e.preventDefault()
     setErr('')
     setNotice('')
+    if (mode === 'signup' && !accepted) {
+      setErr('กรุณาติ๊กรับทราบนโยบายความเป็นส่วนตัวก่อนสมัครสมาชิก')
+      return
+    }
     if (!email.trim() || !password) {
       setErr('กรุณากรอกอีเมลและรหัสผ่าน')
       return
@@ -54,6 +70,7 @@ export default function AuthModal() {
     setBusy(true)
     try {
       if (mode === 'signup') {
+        rememberConsent()
         const data = await signUpWithEmail(email, password, name)
         if (data?.session) {
           ui.toast('สมัครสมาชิกและเชื่อมต่อคลาวด์แล้ว')
@@ -74,51 +91,81 @@ export default function AuthModal() {
   }
 
   return (
-    <Sheet title={mode === 'signup' ? 'สมัครใช้งานฟรี' : 'เข้าสู่ระบบ'} onClose={closeAuth}>
-      <p className="small muted">
-        สำรองข้อมูลสวนขึ้นคลาวด์อัตโนมัติ ไม่หายแม้เปลี่ยนเครื่อง และใช้งานออฟไลน์ในสวนได้เหมือนเดิม
-      </p>
+    <>
+      <Sheet title={mode === 'signup' ? 'สมัครใช้งานฟรี' : 'เข้าสู่ระบบ'} onClose={closeAuth}>
+        <p className="small muted">
+          สำรองข้อมูลสวนขึ้นคลาวด์อัตโนมัติ ไม่หายแม้เปลี่ยนเครื่อง และใช้งานออฟไลน์ในสวนได้เหมือนเดิม
+        </p>
 
-      <button type="button" className="btn btn-google btn-block btn-lg" disabled={busy} onClick={onGoogle}>
-        <GoogleIcon />
-        <span>ดำเนินการต่อด้วย Google (Gmail)</span>
-      </button>
+        <div className="seg seg-2" role="tablist" aria-label="เลือกวิธีเข้าสู่ระบบ">
+          <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setErr(''); setNotice('') }}>
+            สมัครสมาชิกฟรี
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr(''); setNotice('') }}>
+            เข้าสู่ระบบ
+          </button>
+        </div>
 
-      <div className="auth-divider"><span>หรือใช้อีเมล</span></div>
-
-      <div className="seg seg-2" role="tablist" aria-label="เลือกวิธีเข้าสู่ระบบ">
-        <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setErr(''); setNotice('') }}>
-          สมัครสมาชิกฟรี
-        </button>
-        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr(''); setNotice('') }}>
-          เข้าสู่ระบบ
-        </button>
-      </div>
-
-      <form className="stack-12" onSubmit={onSubmit}>
         {mode === 'signup' && (
-          <Field label="ชื่อเรียก (ไม่บังคับ)">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สวนลุงต้อ" autoComplete="name" />
-          </Field>
+          <div className="consent-box">
+            <label className="consent-row">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setErr('') }}
+              />
+              <span>
+                รับทราบ{' '}
+                <button type="button" className="consent-link" onClick={() => setPrivacyOpen(true)}>
+                  นโยบายความเป็นส่วนตัว (PDPA)
+                </button>{' '}
+                และยินยอมให้จัดเก็บข้อมูลบัญชีและข้อมูลสวนเพื่อให้บริการแอปมีผล
+              </span>
+            </label>
+          </div>
         )}
-        <Field label="อีเมล">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" autoComplete="email" required />
-        </Field>
-        <Field label="รหัสผ่าน" hint={mode === 'signup' ? 'อย่างน้อย 6 ตัวอักษร' : undefined}>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required />
-        </Field>
 
-        {err && <p className="err">{err}</p>}
-        {notice && <p className="auth-ok">{notice}</p>}
-
-        <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
-          {busy ? 'กำลังดำเนินการ...' : mode === 'signup' ? 'สมัครฟรีและเก็บข้อมูลขึ้นคลาวด์' : 'เข้าสู่ระบบ'}
+        <button type="button" className="btn btn-google btn-block btn-lg" disabled={busy} onClick={onGoogle}>
+          <GoogleIcon />
+          <span>ดำเนินการต่อด้วย Google (Gmail)</span>
         </button>
-      </form>
 
-      <p className="auth-note small muted">
-        ใช้งานฟรี · ข้อมูลเดิมที่คุณจดไว้ในเครื่องจะถูกซิงก์ขึ้นบัญชีให้อัตโนมัติ
-      </p>
-    </Sheet>
+        <div className="auth-divider"><span>หรือใช้อีเมล</span></div>
+
+        <form className="stack-12" onSubmit={onSubmit}>
+          {mode === 'signup' && (
+            <Field label="ชื่อเรียก (ไม่บังคับ)">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น สวนลุงต้อ" autoComplete="name" />
+            </Field>
+          )}
+          <Field label="อีเมล">
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" autoComplete="email" required />
+          </Field>
+          <Field label="รหัสผ่าน" hint={mode === 'signup' ? 'อย่างน้อย 6 ตัวอักษร' : undefined}>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required />
+          </Field>
+
+          {err && <p className="err">{err}</p>}
+          {notice && <p className="auth-ok">{notice}</p>}
+
+          <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
+            {busy ? 'กำลังดำเนินการ...' : mode === 'signup' ? 'สมัครฟรีและเก็บข้อมูลขึ้นคลาวด์' : 'เข้าสู่ระบบ'}
+          </button>
+        </form>
+
+        <p className="auth-note small muted">
+          ใช้งานฟรี · ข้อมูลเดิมที่คุณจดไว้ในเครื่องจะถูกซิงก์ขึ้นบัญชีให้อัตโนมัติ ·{' '}
+          <button type="button" className="consent-link" onClick={() => setPrivacyOpen(true)}>
+            นโยบายความเป็นส่วนตัว
+          </button>
+        </p>
+      </Sheet>
+
+      {privacyOpen && (
+        <Sheet title="นโยบายความเป็นส่วนตัว" wide onClose={() => setPrivacyOpen(false)}>
+          <PrivacyPolicyContent />
+        </Sheet>
+      )}
+    </>
   )
 }

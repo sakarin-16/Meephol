@@ -247,6 +247,37 @@ export function AuthProvider({ children, onGardenSwitch }) {
     }
   }
 
+  const deleteAccount = async () => {
+    if (!supabase || !userRef.current || signingOutRef.current) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อลบบัญชีและข้อมูลบนคลาวด์')
+    }
+    signingOutRef.current = true
+    setSigningOut(true)
+    clearTimeout(writeTimerRef.current)
+    writeTimerRef.current = null
+    invalidateSync()
+    try {
+      const { error } = await supabase.rpc('delete_my_account')
+      if (error) throw new Error(error.message || 'ลบบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+      userRef.current = null
+      try {
+        await supabase.auth.signOut()
+      } catch {
+        // บัญชีถูกลบฝั่งเซิร์ฟเวอร์แล้ว เดินหน้าล้างสถานะในเครื่องต่อ
+      }
+      setUser(null)
+      setProfile(null)
+      setIsAdmin(false)
+      setSyncError(null)
+      const freshGardenId = await resetLocalDataForGuest()
+      switchRef.current?.(freshGardenId)
+    } finally {
+      signingOutRef.current = false
+      setSigningOut(false)
+    }
+  }
+
   const displayName = profile?.display_name?.trim()
     || user?.user_metadata?.full_name?.trim()
     || user?.user_metadata?.name?.trim()
@@ -274,6 +305,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
     signUpWithEmail,
     updateProfile,
     signOut,
+    deleteAccount,
     syncNow: () => runSync(userRef.current),
   }
 

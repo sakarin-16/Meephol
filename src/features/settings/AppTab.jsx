@@ -134,6 +134,7 @@ export default function AppTab({ theme, setTheme, storage }) {
         <Row icon="history" tint="leaf" title={checking ? 'กำลังตรวจอัปเดต...' : 'ตรวจหาอัปเดตเวอร์ชันใหม่'} value={`v${APP_VERSION}`} onClick={checkUpdate} />
         <Row icon="share" tint="gold" title="แชร์แอป" onClick={shareApp} />
         <Row icon="file" tint="brown" title="คัดลอกรุ่นและลิงก์" onClick={copyLink} />
+        <Row icon="file" tint="gray" title="นโยบายความเป็นส่วนตัว (PDPA)" to="/privacy" />
       </Group>
 
       <section className="set-group">

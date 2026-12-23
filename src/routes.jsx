@@ -13,6 +13,7 @@ import StockPage from './features/stock/StockPage.jsx'
 import ProductDetail from './features/stock/ProductDetail.jsx'
 import PlotsPage from './features/plots/PlotsPage.jsx'
 import PostsPage from './features/community/PostsPage.jsx'
+import PrivacyPage from './features/legal/PrivacyPolicy.jsx'
 
 export const pages = [
   ['/', <TodayPage />],
@@ -32,4 +33,5 @@ export const pages = [
   ['/weigh/bill/:id', <BillView />],
   ['/weigh/bills', <BillsPage />],
   ['/settings', <SettingsPage />],
+  ['/privacy', <PrivacyPage />],
 ]
