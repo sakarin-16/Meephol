@@ -6,7 +6,9 @@ export function onDbWrite(fn) {
   writeListeners.add(fn)
   return () => writeListeners.delete(fn)
 }
-const notifyWrite = () => { for (const fn of writeListeners) fn() }
+export function notifyWrite() {
+  for (const fn of writeListeners) fn()
+}
 
 export async function insert(table, data) {
   const now = Date.now()
@@ -35,6 +37,6 @@ export async function getSetting(key, fallback = null) {
   return row ? row.value : fallback
 }
 export async function setSetting(key, value) {
-  await db.settings.put({ key, value })
+  await db.settings.put({ key, value, updatedAt: Date.now() })
   if (key === 'theme' || key === 'billLogo' || key === 'weighVoice' || key === 'productCategories') notifyWrite()
 }

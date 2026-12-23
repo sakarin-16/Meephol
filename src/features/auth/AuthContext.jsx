@@ -38,10 +38,18 @@ export function AuthProvider({ children, onGardenSwitch }) {
   const switchRef = useRef(onGardenSwitch)
   switchRef.current = onGardenSwitch
   const signingOutRef = useRef(false)
+  const syncingRef = useRef(false)
+  const pendingResyncRef = useRef(false)
   const writeTimerRef = useRef(null)
 
   const runSync = useCallback(async (u = userRef.current) => {
     if (!supabase || !u || signingOutRef.current) return { ok: false, skipped: true }
+    if (syncingRef.current) {
+      pendingResyncRef.current = true
+      return { ok: false, queued: true }
+    }
+    syncingRef.current = true
+    pendingResyncRef.current = false
     setSyncing(true)
     setSyncError(null)
     try {
@@ -53,7 +61,14 @@ export function AuthProvider({ children, onGardenSwitch }) {
       setSyncError(e?.message || 'ซิงก์ไม่สำเร็จ')
       return { ok: false, error: e }
     } finally {
+      syncingRef.current = false
       setSyncing(false)
+      if (pendingResyncRef.current && userRef.current && !signingOutRef.current && navigator.onLine !== false) {
+        pendingResyncRef.current = false
+        setTimeout(() => {
+          if (userRef.current && !signingOutRef.current) runSync(userRef.current)
+        }, 150)
+      }
     }
   }, [])
 
@@ -114,10 +129,10 @@ export function AuthProvider({ children, onGardenSwitch }) {
       setUser(u)
       setLoading(false)
       hydrateUser(u)
-      if (u && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+      if (u && event === 'SIGNED_IN') {
         setAuthOpen(false)
         identifyUser(u.id)
-        if (event === 'SIGNED_IN') trackEvent('auth_signed_in')
+        trackEvent('auth_signed_in')
         if (!signingOutRef.current) runSync(u)
       } else if (event === 'SIGNED_OUT' && !signingOutRef.current) {
         resetAnalytics()
@@ -135,6 +150,10 @@ export function AuthProvider({ children, onGardenSwitch }) {
     if (!supabase) return
     const unsubWrite = onDbWrite(() => {
       if (!userRef.current || signingOutRef.current || navigator.onLine === false) return
+      if (syncingRef.current) {
+        pendingResyncRef.current = true
+        return
+      }
       clearTimeout(writeTimerRef.current)
       writeTimerRef.current = setTimeout(() => {
         if (userRef.current && !signingOutRef.current) runSync(userRef.current)

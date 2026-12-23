@@ -2,6 +2,9 @@ import { db } from '../db/db.js'
 
 export const BACKUP_VERSION = 1
 
+// คีย์ผูกกับเซสชัน/บัญชีของเครื่องเดิม ห้ามติดมากับไฟล์สำรอง (กันกู้คืนแล้วโดนระบบล้างแคชค้างลบข้อมูลทิ้ง)
+const DEVICE_ONLY_SETTINGS = new Set(['lastUserId', 'lastSyncAt', 'lastBackupAt'])
+
 async function blobToDataUrl(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let bin = ''
@@ -23,9 +26,13 @@ export async function exportAll() {
   const tables = {}
   for (const t of db.tables) {
     const rows = await t.toArray()
-    tables[t.name] = t.name === 'photos'
-      ? await Promise.all(rows.map(async (r) => ({ ...r, blob: r.blob ? await blobToDataUrl(r.blob) : null })))
-      : rows
+    if (t.name === 'photos') {
+      tables[t.name] = await Promise.all(rows.map(async (r) => ({ ...r, blob: r.blob ? await blobToDataUrl(r.blob) : null })))
+    } else if (t.name === 'settings') {
+      tables[t.name] = rows.filter((r) => !DEVICE_ONLY_SETTINGS.has(r.key))
+    } else {
+      tables[t.name] = rows
+    }
   }
   return { app: 'meephon', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), tables }
 }
@@ -49,12 +56,24 @@ export async function importAll(obj) {
   const prepared = {}
   for (const t of db.tables) {
     const rows = obj.tables[t.name] || []
-    prepared[t.name] = t.name === 'photos' ? rows.map((r) => ({ ...r, blob: r.blob ? dataUrlToBlob(r.blob) : null })) : rows
+    if (t.name === 'photos') {
+      prepared[t.name] = rows.map((r) => ({ ...r, blob: r.blob ? dataUrlToBlob(r.blob) : null }))
+    } else if (t.name === 'settings') {
+      // กรอง lastUserId / lastSyncAt ออกเสมอ (รองรับไฟล์สำรองที่สร้างจากรุ่นเก่าด้วย)
+      prepared[t.name] = rows.filter((r) => !DEVICE_ONLY_SETTINGS.has(r.key))
+    } else {
+      prepared[t.name] = rows
+    }
   }
   await db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) {
       await t.clear()
       if (prepared[t.name].length) await t.bulkAdd(prepared[t.name])
+    }
+    const activeGardens = (prepared.gardens || []).filter((g) => !g.deletedAt)
+    const savedActive = (prepared.settings || []).find((s) => s.key === 'activeGardenId')?.value
+    if (activeGardens.length && !activeGardens.some((g) => g.id === savedActive)) {
+      await db.settings.put({ key: 'activeGardenId', value: activeGardens[0].id })
     }
   })
 }

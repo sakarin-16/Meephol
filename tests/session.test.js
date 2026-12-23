@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { test, expect, beforeEach } from 'vitest'
 import { db, seedIfEmpty } from '../src/db/db.js'
+import { onDbWrite } from '../src/db/repo.js'
 import { ensureOpenSession, patchSession, billSession } from '../src/features/weigh/session.js'
 
 let g
@@ -31,4 +32,18 @@ test('the bill uses what is saved, not a stale copy of the round', async () => {
   const bill = await db.bills.get(billId)
   expect(bill.snapshot.seller).toBe('สวนลุงมี')
   expect(bill.totals.amount).toBe(3375)
+})
+
+test('patchSession and billSession notify auto-sync listeners via onDbWrite', async () => {
+  let writes = 0
+  const unsub = onDbWrite(() => { writes += 1 })
+  try {
+    const s = await sessionWithBasket()
+    expect(writes).toBeGreaterThanOrEqual(1)
+    const beforeBill = writes
+    await billSession(s)
+    expect(writes).toBeGreaterThan(beforeBill)
+  } finally {
+    unsub()
+  }
 })

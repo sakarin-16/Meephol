@@ -1,4 +1,5 @@
 import { db } from '../../db/db.js'
+import { notifyWrite } from '../../db/repo.js'
 import { sessionTotals } from '../../lib/weigh.js'
 import { uuid } from '../../lib/uuid.js'
 import { trackEvent } from '../../lib/analytics.js'
@@ -29,7 +30,10 @@ export function ensureOpenSession(gardenId) {
   })
 }
 
-export const patchSession = (id, patch) => db.weighSessions.update(id, { ...patch, updatedAt: Date.now() })
+export async function patchSession(id, patch) {
+  await db.weighSessions.update(id, { ...patch, updatedAt: Date.now() })
+  notifyWrite()
+}
 
 export async function addBasket(s, scaleKg) {
   const basket = { id: uid(), gradeId: s.currentGradeId, scaleKg, tareKg: Number(s.tareKg) || 0, at: Date.now() }
@@ -59,6 +63,7 @@ export async function billSession(session) {
     }
     await db.bills.add(bill)
     await db.weighSessions.update(s.id, { status: 'billed', billedAt: now, updatedAt: now, grades })
+    notifyWrite()
     trackEvent('weigh_bill_created')
     return bill.id
   })

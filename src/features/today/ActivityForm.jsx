@@ -159,6 +159,8 @@ function ActivityForm() {
         has_photo: f.photos.length > 0,
       })
       nav(isEdit || dateParam ? -1 : '/')
+    } catch (e) {
+      ui.toast(e?.message || 'บันทึกงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
     } finally {
       setBusy(false)
     }

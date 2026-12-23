@@ -1,4 +1,4 @@
-import { db, seedIfEmpty } from '../db/db.js'
+import { db, seedIfEmpty, setActiveGardenId } from '../db/db.js'
 import { getSetting, setSetting } from '../db/repo.js'
 import { supabase } from './supabase.js'
 import { mergeRecords, chooseSyncStrategy } from './syncMerge.js'
@@ -10,8 +10,9 @@ export const SYNC_COLLECTIONS = [
 
 const USER_DATA_COLLECTIONS = ['plots', 'activities', 'products', 'stockMoves', 'weighSessions', 'bills']
 const SYNC_SETTINGS = ['theme', 'billLogo', 'weighVoice', 'productCategories']
-const ACCOUNT_SETTINGS = ['lastSyncAt', 'lastBackupAt', 'billLogo', 'productCategories', 'lastUserId']
+const ACCOUNT_SETTINGS = ['lastSyncAt', 'lastBackupAt', 'billLogo', 'productCategories', 'lastUserId', 'activeGardenId']
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+const FETCH_PAGE_SIZE = 1000
 
 let syncEpoch = 0
 let inFlight = null
@@ -135,12 +136,43 @@ function fromCloudRecord(row) {
   }
 }
 
+/**
+ * ดึงข้อมูลจาก Supabase แบบแบ่งหน้า (ทีละ 1,000 แถว) เพื่อไม่ให้ข้อมูลขาดเมื่อมีแถวเกิน 1,000 รายการ
+ */
+async function fetchAllRows(table, eqCol, eqVal, orderCol = 'id') {
+  const all = []
+  for (let from = 0; ; from += FETCH_PAGE_SIZE) {
+    let q = supabase.from(table).select('*').eq(eqCol, eqVal)
+    if (typeof q.order === 'function') q = q.order(orderCol, { ascending: true })
+    if (typeof q.range === 'function') q = q.range(from, from + FETCH_PAGE_SIZE - 1)
+    const { data, error } = await q
+    if (error) throw error
+    if (!data || data.length === 0) break
+    all.push(...data)
+    if (data.length < FETCH_PAGE_SIZE || typeof q.range !== 'function') break
+  }
+  return all
+}
+
 async function upsertInChunks(table, rows, onConflict) {
   const SIZE = 100
   for (let i = 0; i < rows.length; i += SIZE) {
     const chunk = rows.slice(i, i + SIZE)
     const { error } = await supabase.from(table).upsert(chunk, { onConflict })
     if (error) throw error
+  }
+}
+
+/**
+ * เขียนแถวจากคลาวด์ลงตารางในเครื่องแบบปลอดภัย: เช็ก updatedAt ล่าสุดใน transaction อีกรอบ
+ * เพื่อกันไม่ให้ข้อมูลที่ผู้ใช้เพิ่งแก้ไขระหว่างรอบซิงก์ถูกค่าเก่าจากคลาวด์เขียนทับ
+ */
+async function putNewerOnly(table, rows) {
+  for (const row of rows) {
+    const cur = await table.get(row.id)
+    if (!cur || (row.updatedAt ?? 0) > (cur.updatedAt ?? 0)) {
+      await table.put(row)
+    }
   }
 }
 
@@ -182,18 +214,16 @@ export async function syncWithCloud(user) {
     }
     if (isCancelled()) return { ok: false, cancelled: true }
 
-    // 2. Fetch cloud gardens & records for this user
-    const [{ data: remoteGardenRows, error: gErr }, { data: remoteRecRows, error: rErr }] = await Promise.all([
-      supabase.from('gardens').select('*').eq('owner_id', ownerId),
-      supabase.from('garden_records').select('*').eq('owner_id', ownerId),
+    // 2. Fetch ALL cloud gardens & records for this user (paginated beyond 1,000 rows)
+    const [remoteGardenRows, remoteRecRows] = await Promise.all([
+      fetchAllRows('gardens', 'owner_id', ownerId),
+      fetchAllRows('garden_records', 'owner_id', ownerId),
     ])
     if (isCancelled()) return { ok: false, cancelled: true }
-    if (gErr) throw gErr
-    if (rErr) throw rErr
 
-    const remoteGardens = (remoteGardenRows || []).map(fromCloudGarden)
+    const remoteGardens = remoteGardenRows.map(fromCloudGarden)
     const remoteByCol = Object.fromEntries(SYNC_COLLECTIONS.map((c) => [c, []]))
-    for (const r of remoteRecRows || []) {
+    for (const r of remoteRecRows) {
       if (remoteByCol[r.collection]) remoteByCol[r.collection].push(fromCloudRecord(r))
     }
 
@@ -233,14 +263,14 @@ export async function syncWithCloud(user) {
         colMerges[c] = mergeRecords(localByCol[c], remoteByCol[c])
       }
 
-      // Apply cloud updates to local Dexie first
+      // Apply cloud updates to local Dexie first (guarded against mid-sync local edits)
       const anyLocalPut = gMerge.toPutLocal.length > 0 || SYNC_COLLECTIONS.some((c) => colMerges[c].toPutLocal.length > 0)
       if (anyLocalPut) {
         await db.transaction('rw', [db.gardens, ...SYNC_COLLECTIONS.map((c) => db[c])], async () => {
           if (isCancelled()) return
-          if (gMerge.toPutLocal.length) await db.gardens.bulkPut(gMerge.toPutLocal)
+          if (gMerge.toPutLocal.length) await putNewerOnly(db.gardens, gMerge.toPutLocal)
           for (const c of SYNC_COLLECTIONS) {
-            if (colMerges[c].toPutLocal.length) await db[c].bulkPut(colMerges[c].toPutLocal)
+            if (colMerges[c].toPutLocal.length) await putNewerOnly(db[c], colMerges[c].toPutLocal)
           }
         })
         if (isCancelled()) return { ok: false, cancelled: true }
@@ -274,7 +304,11 @@ export async function syncWithCloud(user) {
       }
     }
 
-    // 4. Sync lightweight user settings
+    if (switchedGardenId) {
+      await setActiveGardenId(switchedGardenId)
+    }
+
+    // 4. Sync lightweight user settings (Last-Write-Wins by updatedAt)
     const { data: remoteSettings } = await supabase.from('user_settings').select('*').eq('user_id', ownerId)
     if (isCancelled()) return { ok: false, cancelled: true }
     const remoteSetMap = new Map((remoteSettings || []).map((s) => [s.key, s]))
@@ -282,11 +316,18 @@ export async function syncWithCloud(user) {
     for (const key of SYNC_SETTINGS) {
       const localRow = await db.settings.get(key)
       const remoteRow = remoteSetMap.get(key)
-      if (localRow && !remoteRow) {
-        settingsToPush.push({ user_id: ownerId, key, value: localRow.value, updated_at: new Date().toISOString() })
-      } else if (!localRow && remoteRow) {
+      const localMs = Number(localRow?.updatedAt) || 0
+      const remoteMs = remoteRow?.updated_at ? (Date.parse(remoteRow.updated_at) || 0) : 0
+      if (localRow && (!remoteRow || localMs > remoteMs)) {
+        settingsToPush.push({
+          user_id: ownerId,
+          key,
+          value: localRow.value,
+          updated_at: new Date(localMs || Date.now()).toISOString(),
+        })
+      } else if (remoteRow && (!localRow || remoteMs > localMs)) {
         if (isCancelled()) return { ok: false, cancelled: true }
-        await db.settings.put({ key, value: remoteRow.value })
+        await db.settings.put({ key, value: remoteRow.value, updatedAt: remoteMs })
       }
     }
     if (settingsToPush.length) {

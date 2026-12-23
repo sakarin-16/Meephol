@@ -195,7 +195,7 @@ export default function SettingsPage() {
           <Group title="สวน">
             <Row icon="🌳" tint="soft" title="ชื่อสวน" chevron={false}>
               <input key={gardenId} className="set-input" defaultValue={garden.name} aria-label="ชื่อสวน"
-                onBlur={(e) => e.target.value.trim() && db.gardens.update(gardenId, { name: e.target.value.trim(), updatedAt: Date.now() })} />
+                onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== garden.name && update('gardens', gardenId, { name: e.target.value.trim() })} />
             </Row>
           </Group>
           <Group

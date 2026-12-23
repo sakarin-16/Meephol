@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, Link, useLocation } from 'react-router'
 import BottomNav from './components/BottomNav.jsx'
 import Icon from './components/Icon.jsx'
@@ -69,7 +69,9 @@ export default function App() {
           </div>
         )}
         <main className="app-main">
-          <Outlet />
+          <Suspense fallback={<section className="page" />}>
+            <Outlet />
+          </Suspense>
         </main>
         <BottomNav />
         <AuthModal />

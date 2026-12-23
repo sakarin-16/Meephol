@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { test, expect, beforeEach } from 'vitest'
-import { db, seedIfEmpty } from '../src/db/db.js'
+import { db, seedIfEmpty, setActiveGardenId } from '../src/db/db.js'
 import { insert, update, softDelete, active } from '../src/db/repo.js'
 
 beforeEach(async () => {
@@ -36,4 +36,17 @@ test('softDelete hides row from active()', async () => {
   await softDelete('plots', p.id)
   expect(await active(db.plots.where({ gardenId: g })).count()).toBe(0)
   expect(await db.plots.count()).toBe(1)
+})
+
+test('seedIfEmpty remembers activeGardenId even when multiple gardens exist', async () => {
+  await db.gardens.bulkAdd([
+    { id: '00000000-0000-0000-0000-000000000001', gardenId: '00000000-0000-0000-0000-000000000001', name: 'Guest', createdAt: 200, updatedAt: 200, deletedAt: null },
+    { id: 'ffffffff-ffff-ffff-ffff-ffffffffffff', gardenId: 'ffffffff-ffff-ffff-ffff-ffffffffffff', name: 'Cloud', createdAt: 100, updatedAt: 100, deletedAt: null },
+  ])
+  // Picks oldest deterministically when activeGardenId is not set yet
+  expect(await seedIfEmpty()).toBe('ffffffff-ffff-ffff-ffff-ffffffffffff')
+
+  // Honors explicit activeGardenId across reloads
+  await setActiveGardenId('00000000-0000-0000-0000-000000000001')
+  expect(await seedIfEmpty()).toBe('00000000-0000-0000-0000-000000000001')
 })

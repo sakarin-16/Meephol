@@ -1,19 +1,22 @@
-import SettingsPage from './features/settings/SettingsPage.jsx'
-import WeighPage from './features/weigh/WeighPage.jsx'
-import LiveWeighPage from './features/weigh/LiveWeighPage.jsx'
-import SummaryPage from './features/weigh/SummaryPage.jsx'
-import BillView from './features/weigh/BillView.jsx'
-import BillsPage from './features/weigh/BillsPage.jsx'
-import ReportsPage from './features/reports/ReportsPage.jsx'
+import { lazy } from 'react'
 import TodayPage from './features/today/TodayPage.jsx'
-import ActivityForm from './features/today/ActivityForm.jsx'
-import HistoryPage from './features/today/HistoryPage.jsx'
-import CalendarPage from './features/today/CalendarPage.jsx'
 import StockPage from './features/stock/StockPage.jsx'
-import ProductDetail from './features/stock/ProductDetail.jsx'
-import PlotsPage from './features/plots/PlotsPage.jsx'
-import PostsPage from './features/community/PostsPage.jsx'
+import SettingsPage from './features/settings/SettingsPage.jsx'
 import PrivacyPage from './features/legal/PrivacyPolicy.jsx'
+
+// แบ่งโหลดหน้าหนัก (แผนที่ Leaflet, รายงาน/บิล PDF, ชั่งสด, ชุมชน) เฉพาะเมื่อเปิดใช้งาน
+const ActivityForm = lazy(() => import('./features/today/ActivityForm.jsx'))
+const HistoryPage = lazy(() => import('./features/today/HistoryPage.jsx'))
+const CalendarPage = lazy(() => import('./features/today/CalendarPage.jsx'))
+const PlotsPage = lazy(() => import('./features/plots/PlotsPage.jsx'))
+const PostsPage = lazy(() => import('./features/community/PostsPage.jsx'))
+const ProductDetail = lazy(() => import('./features/stock/ProductDetail.jsx'))
+const ReportsPage = lazy(() => import('./features/reports/ReportsPage.jsx'))
+const WeighPage = lazy(() => import('./features/weigh/WeighPage.jsx'))
+const LiveWeighPage = lazy(() => import('./features/weigh/LiveWeighPage.jsx'))
+const SummaryPage = lazy(() => import('./features/weigh/SummaryPage.jsx'))
+const BillView = lazy(() => import('./features/weigh/BillView.jsx'))
+const BillsPage = lazy(() => import('./features/weigh/BillsPage.jsx'))
 
 export const pages = [
   ['/', <TodayPage />],

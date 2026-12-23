@@ -12,7 +12,7 @@ import './lib/install.js'
 import { initAnalytics } from './lib/analytics.js'
 import { initPwaAutoUpdate } from './lib/pwaUpdate.js'
 import App from './App.jsx'
-import { seedIfEmpty } from './db/db.js'
+import { seedIfEmpty, setActiveGardenId } from './db/db.js'
 import { getSetting } from './db/repo.js'
 import { GardenContext } from './GardenContext.js'
 import { UiProvider } from './components/ui.jsx'
@@ -28,10 +28,15 @@ function Root() {
     seedIfEmpty().then(setGardenId)
     getSetting('theme', 'light').then(applyTheme)
   }, [])
+  const handleGardenSwitch = (id) => {
+    if (!id) return
+    setActiveGardenId(id)
+    setGardenId(id)
+  }
   if (!gardenId) return <div className="boot">มีผล</div>
   return (
     <GardenContext.Provider value={gardenId}>
-      <AuthProvider onGardenSwitch={setGardenId}>
+      <AuthProvider onGardenSwitch={handleGardenSwitch}>
         <UiProvider>
           <BrowserRouter>
             <Routes>

@@ -52,3 +52,27 @@ test('failed import rolls back and keeps current data', async () => {
   expect((await db.plots.toArray()).map((p) => p.name)).toEqual(['keep me'])
   expect(await db.gardens.count()).toBe(1)
 })
+
+test('exportAll and importAll strip device-bound auth keys so restore is never wiped in guest mode', async () => {
+  await db.settings.put({ key: 'lastUserId', value: 'user-old' })
+  await db.settings.put({ key: 'lastSyncAt', value: Date.now() })
+  await db.settings.put({ key: 'theme', value: 'dark' })
+
+  const exported = await exportAll()
+  const exportedKeys = exported.tables.settings.map((s) => s.key)
+  expect(exportedKeys).not.toContain('lastUserId')
+  expect(exportedKeys).not.toContain('lastSyncAt')
+  expect(exportedKeys).toContain('theme')
+
+  // Simulate legacy backup JSON that still included lastUserId & lastSyncAt
+  const legacyBackup = structuredClone(exported)
+  legacyBackup.tables.settings.push(
+    { key: 'lastUserId', value: 'user-old' },
+    { key: 'lastSyncAt', value: 1700000000000 },
+  )
+  await importAll(legacyBackup)
+  expect(await db.settings.get('lastUserId')).toBeUndefined()
+  expect(await db.settings.get('lastSyncAt')).toBeUndefined()
+  expect((await db.settings.get('theme')).value).toBe('dark')
+  expect((await db.settings.get('activeGardenId')).value).toBe(g)
+})

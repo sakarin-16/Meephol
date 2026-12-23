@@ -34,15 +34,32 @@ const stamp = (data) => {
   return { id: uuid(), createdAt: now, updatedAt: now, deletedAt: null, ...data }
 }
 
-// สร้างสวนแรกและประเภทงานเริ่มต้น คืนค่า gardenId
+export async function setActiveGardenId(id) {
+  if (!id) return
+  await db.settings.put({ key: 'activeGardenId', value: id })
+}
+
+// โหลดสวนที่ใช้งานอยู่ล่าสุด (จำไว้ใน activeGardenId กันสลับสวนแบบสุ่มตาม UUID)
+// ถ้ายังไม่มีสวนเลยให้สร้างสวนแรกและประเภทงานเริ่มต้น แล้วคืนค่า gardenId
 export async function seedIfEmpty() {
-  return db.transaction('rw', db.gardens, db.activityTypes, async () => {
-    const existing = await db.gardens.filter((g) => !g.deletedAt).first()
-    if (existing) return existing.id
+  return db.transaction('rw', db.gardens, db.activityTypes, db.settings, async () => {
+    const saved = (await db.settings.get('activeGardenId'))?.value
+    if (saved) {
+      const match = await db.gardens.get(saved)
+      if (match && !match.deletedAt) return match.id
+    }
+    const activeGardens = await db.gardens.filter((g) => !g.deletedAt).toArray()
+    if (activeGardens.length > 0) {
+      activeGardens.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || String(a.id).localeCompare(String(b.id)))
+      const chosen = activeGardens[0].id
+      await db.settings.put({ key: 'activeGardenId', value: chosen })
+      return chosen
+    }
     const garden = stamp({ name: 'สวนของฉัน', center: null, zoom: null })
     garden.gardenId = garden.id
     await db.gardens.add(garden)
     await db.activityTypes.bulkAdd(DEFAULT_TYPES.map((t, i) => stamp({ ...t, gardenId: garden.id, order: i })))
+    await db.settings.put({ key: 'activeGardenId', value: garden.id })
     return garden.id
   })
 }

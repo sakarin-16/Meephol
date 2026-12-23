@@ -40,7 +40,7 @@ export function initAnalytics() {
     // ปิดการเก็บข้อความจากหน้าจอและการอัดหน้าจอเพื่อความปลอดภัยและ PDPA
     autocapture: false,
     capture_pageview: false,
-    capture_pageleave: true,
+    capture_pageleave: false,
     disable_session_recording: true,
     disable_surveys: true,
     persistence: 'localStorage',
