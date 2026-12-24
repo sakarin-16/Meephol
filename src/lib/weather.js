@@ -98,7 +98,7 @@ export function resolveGardenCoords(plots = [], garden = null, savedGps = null) 
   return null
 }
 
-// ประเมินความเหมาะสมการพ่นยาจากโอกาสฝน ปริมาณฝน และความเร็วลม
+// ประเมินความเหมาะสมการพ่นยาจากโอกาสฝน ปริมาณฝน และความเร็วลม (แยกระหว่างฝนกับลมชัดเจน)
 export function evaluateSpray({ rainProb = 0, rainMm = 0, windKmh = 0, weatherCode = 0 } = {}) {
   const rp = Number(rainProb) || 0
   const rm = Number(rainMm) || 0
@@ -107,19 +107,18 @@ export function evaluateSpray({ rainProb = 0, rainMm = 0, windKmh = 0, weatherCo
   const rainHeavyCode = (c >= 61 && c <= 67) || (c >= 80 && c <= 82) || c >= 95
   const drizzleCode = c >= 51 && c <= 57
 
-  if (rp >= 55 || rm >= 1.5 || rainHeavyCode) {
-    return { level: 'no', tag: 'เสี่ยงฝนชะยา' }
-  }
-  if (w >= 18) {
-    return { level: 'no', tag: 'ลมแรงจัด' }
-  }
-  if (rp >= 30 || rm >= 0.3 || drizzleCode) {
-    return { level: 'warn', tag: 'ระวังฝนโปรย' }
-  }
-  if (w >= 12) {
-    return { level: 'warn', tag: 'ลมเริ่มแรง' }
-  }
-  return { level: 'ok', tag: 'เหมาะพ่นยา' }
+  const rainNo = rp >= 55 || rm >= 1.5 || rainHeavyCode
+  const windNo = w >= 18
+  const rainWarn = rp >= 30 || rm >= 0.3 || drizzleCode
+  const windWarn = w >= 12
+
+  if (rainNo && windNo) return { level: 'no', reason: 'both', tag: 'ฝนและลมแรง' }
+  if (rainNo) return { level: 'no', reason: 'rain', tag: 'เสี่ยงฝนชะยา' }
+  if (windNo) return { level: 'no', reason: 'wind', tag: 'ลมแรงจัด' }
+  if (rainWarn && windWarn) return { level: 'warn', reason: 'both', tag: 'ระวังฝนและลม' }
+  if (rainWarn) return { level: 'warn', reason: 'rain', tag: 'ระวังฝนโปรย' }
+  if (windWarn) return { level: 'warn', reason: 'wind', tag: 'ลมเริ่มแรง' }
+  return { level: 'ok', reason: 'ok', tag: 'เหมาะพ่นยา' }
 }
 
 export function buildOpenMeteoUrl(lat, lng) {
@@ -177,29 +176,53 @@ function summarizeNext6Badge(hours) {
   if (!hours.length) return { level: 'ok', text: 'พยากรณ์อากาศล่าสุด' }
   const first = hours[0]
   if (first.spray.level === 'no') {
-    return { level: 'no', text: first.spray.tag === 'ลมแรงจัด' ? 'ลมแรง ไม่เหมาะพ่นยา' : 'ฝน/เสี่ยงฝน งดพ่นยา' }
+    if (first.spray.reason === 'both') return { level: 'no', text: 'ฝนและลมแรง งดพ่นยา' }
+    if (first.spray.reason === 'wind') return { level: 'no', text: 'ลมแรง ไม่เหมาะพ่นยา' }
+    return { level: 'no', text: 'เสี่ยงฝน ไม่เหมาะพ่นยา' }
   }
   const firstNotOkIdx = hours.findIndex((h) => h.spray.level !== 'ok')
   if (first.spray.level === 'ok') {
     if (firstNotOkIdx > 0) return { level: 'ok', text: `พ่นยาได้ถึง ${hours[firstNotOkIdx].hourStr}:00` }
     return { level: 'ok', text: 'เหมาะพ่นยาใน 6 ชม.นี้' }
   }
-  return { level: 'warn', text: `${first.spray.tag}ช่วงนี้` }
+  if (first.spray.reason === 'both') return { level: 'warn', text: 'ระวังฝนและลมช่วงนี้' }
+  if (first.spray.reason === 'wind') return { level: 'warn', text: 'ลมเริ่มแรงช่วงนี้' }
+  return { level: 'warn', text: 'ระวังฝนโปรยช่วงนี้' }
 }
 
 function summarizeTomorrowBadge(slots) {
   if (!slots.length) return { level: 'ok', text: 'วางแผนพ่นยาพรุ่งนี้' }
   const morningOk = slots[0]?.spray.level === 'ok'
   const lateMorningOk = slots[1]?.spray.level === 'ok'
-  const afternoonBad = slots[2]?.spray.level === 'no'
+  const afternoon = slots[2]
+  const afternoonBad = afternoon?.spray.level === 'no'
   const allOk = slots.every((s) => s.spray.level === 'ok')
   const anyOk = slots.some((s) => s.spray.level === 'ok')
 
   if (allOk) return { level: 'ok', text: 'พรุ่งนี้เหมาะพ่นยาทั้งวัน' }
-  if (morningOk && afternoonBad) return { level: 'warn', text: 'พรุ่งนี้เช้าพ่นได้ (บ่ายมีฝน)' }
+  if (morningOk && afternoonBad) {
+    const r = afternoon.spray.reason
+    const why = r === 'wind' ? 'บ่ายลมแรง' : (r === 'both' ? 'บ่ายฝนและลม' : 'บ่ายมีฝน')
+    return { level: 'warn', text: `พรุ่งนี้เช้าพ่นได้ (${why})` }
+  }
   if (morningOk || lateMorningOk) return { level: 'ok', text: 'พรุ่งนี้ช่วงเช้าพ่นยาได้' }
   if (anyOk) return { level: 'warn', text: 'พรุ่งนี้พ่นได้บางช่วง' }
-  return { level: 'no', text: 'พรุ่งนี้เสี่ยงฝน/ลมทั้งวัน' }
+
+  const hasRainRisk = slots.some((s) => s.spray.reason === 'rain' || s.spray.reason === 'both')
+  const hasWindRisk = slots.some((s) => s.spray.reason === 'wind' || s.spray.reason === 'both')
+  const hasNo = slots.some((s) => s.spray.level === 'no')
+  const level = hasNo ? 'no' : 'warn'
+
+  if (hasRainRisk && hasWindRisk) {
+    return { level, text: hasNo ? 'พรุ่งนี้ฝนและลมแรงทั้งวัน' : 'พรุ่งนี้ระวังฝนและลมทั้งวัน' }
+  }
+  if (hasRainRisk) {
+    return { level, text: hasNo ? 'พรุ่งนี้เสี่ยงฝนทั้งวัน' : 'พรุ่งนี้ระวังฝนทั้งวัน' }
+  }
+  if (hasWindRisk) {
+    return { level, text: hasNo ? 'พรุ่งนี้ลมแรงทั้งวัน' : 'พรุ่งนี้ลมค่อนข้างแรงทั้งวัน' }
+  }
+  return { level, text: 'พรุ่งนี้ไม่เหมาะพ่นยา' }
 }
 
 // แปลงผลลัพธ์ JSON จาก Open-Meteo เป็นโครงสร้างพร้อมแสดงผล
@@ -304,7 +327,9 @@ export function parseOpenMeteo(raw, nowDate = new Date()) {
     const spray = evaluateSpray({ rainProb, windKmh: windMax, weatherCode: code })
     const dayTag = spray.level === 'ok'
       ? 'ดีทั้งวัน'
-      : (spray.level === 'warn' ? 'พ่นช่วงเช้า' : (spray.tag === 'ลมแรงจัด' ? 'ลมแรง' : 'งดพ่นยา'))
+      : (spray.level === 'warn'
+        ? (spray.reason === 'wind' ? 'ลมค่อนข้างแรง' : (spray.reason === 'both' ? 'ระวังฝนและลม' : 'ระวังฝน'))
+        : (spray.reason === 'wind' ? 'ลมแรง' : (spray.reason === 'both' ? 'ฝนและลมแรง' : 'เสี่ยงฝน')))
     return {
       date: ymd,
       dayLabel: formatThaiDayShort(ymd, idx),

@@ -140,26 +140,36 @@ describe('resolveGardenCoords', () => {
 })
 
 describe('evaluateSpray & wmoInfo', () => {
-  it('classifies ok, warn, and no spray conditions accurately', () => {
+  it('classifies ok, warn, and no spray conditions with explicit rain/wind reasons', () => {
     expect(evaluateSpray({ rainProb: 15, rainMm: 0, windKmh: 8, weatherCode: 1 })).toEqual({
       level: 'ok',
+      reason: 'ok',
       tag: 'เหมาะพ่นยา',
     })
     expect(evaluateSpray({ rainProb: 35, rainMm: 0, windKmh: 6, weatherCode: 2 })).toEqual({
       level: 'warn',
+      reason: 'rain',
       tag: 'ระวังฝนโปรย',
     })
     expect(evaluateSpray({ rainProb: 10, rainMm: 0, windKmh: 14, weatherCode: 0 })).toEqual({
       level: 'warn',
+      reason: 'wind',
       tag: 'ลมเริ่มแรง',
     })
     expect(evaluateSpray({ rainProb: 65, rainMm: 0, windKmh: 6, weatherCode: 2 })).toEqual({
       level: 'no',
+      reason: 'rain',
       tag: 'เสี่ยงฝนชะยา',
     })
     expect(evaluateSpray({ rainProb: 10, rainMm: 0, windKmh: 20, weatherCode: 0 })).toEqual({
       level: 'no',
+      reason: 'wind',
       tag: 'ลมแรงจัด',
+    })
+    expect(evaluateSpray({ rainProb: 80, rainMm: 3, windKmh: 22, weatherCode: 95 })).toEqual({
+      level: 'no',
+      reason: 'both',
+      tag: 'ฝนและลมแรง',
     })
   })
 
@@ -194,7 +204,23 @@ describe('parseOpenMeteo', () => {
     expect(parsed.daily[0].dayLabel).toBe('วันนี้')
     expect(parsed.daily[1].dayLabel).toBe('พรุ่งนี้')
     expect(parsed.daily[2].dayTag).toBe('ดีทั้งวัน')
-    expect(parsed.daily[4].dayTag).toBe('งดพ่นยา')
+    expect(parsed.daily[4].dayTag).toBe('ฝนและลมแรง')
+  })
+
+  it('shows wind-only badge without mentioning rain when rain is 0% and wind is high', () => {
+    const fixture = makeOpenMeteoFixture()
+    // ตั้งค่าพรุ่งนี้ให้ฝน 0% แต่ลมแรง 16–21 กม./ชม. เหมือนเคสจริงหน้างาน
+    for (let i = 0; i < fixture.hourly.time.length; i++) {
+      if (fixture.hourly.time[i].startsWith('2026-12-25')) {
+        const hr = Number(fixture.hourly.time[i].slice(11, 13))
+        fixture.hourly.precipitation_probability[i] = 0
+        fixture.hourly.precipitation[i] = 0
+        fixture.hourly.weather_code[i] = 0
+        fixture.hourly.wind_speed_10m[i] = hr >= 9 && hr <= 15 ? 21 : 16
+      }
+    }
+    const parsed = parseOpenMeteo(fixture, new Date('2026-12-24T12:44:00Z'))
+    expect(parsed.tomorrow.badge).toEqual({ level: 'no', text: 'พรุ่งนี้ลมแรงทั้งวัน' })
   })
 })
 

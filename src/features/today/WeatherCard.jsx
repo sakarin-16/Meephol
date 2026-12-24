@@ -249,7 +249,7 @@ export default function WeatherCard({ plots, garden }) {
             ))}
           </div>
           <div className="weather-foot">
-            <span>🟢 เหมาะพ่นยา · 🟡 ระวังฝน/ลม · 🔴 เลี่ยงพ่น</span>
+            <span>🟢 เหมาะพ่นยา · 🟡 ระวังฝนหรือลม · 🔴 เลี่ยงพ่น</span>
             <span>Open-Meteo</span>
           </div>
         </div>
