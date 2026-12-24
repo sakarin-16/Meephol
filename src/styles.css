@@ -1129,6 +1129,126 @@ div.set-row { cursor: default; }
 .tour-actions .btn { min-height: 44px; padding: 8px 18px; border-radius: 999px; }
 .tour-skip { border: 0; background: none; color: var(--muted); font-weight: 600; min-height: 44px; padding: 0 6px; }
 
+/* ---------- weather (Open-Meteo) ---------- */
+.weather-card {
+  position: relative; z-index: 2;
+  padding: 14px; display: grid; gap: 10px;
+  box-shadow: 0 4px 18px rgba(22, 61, 24, .07);
+}
+.weather-empty { gap: 12px; }
+.weather-empty-main { display: flex; align-items: flex-start; gap: 12px; }
+.weather-empty-ico {
+  width: 42px; height: 42px; border-radius: 14px; flex: none;
+  display: grid; place-items: center; font-size: 22px;
+  background: var(--green-l);
+}
+.weather-empty-main b { font-size: 15px; display: block; color: var(--ink); }
+.weather-empty-main p { margin-top: 2px; line-height: 1.4; }
+.weather-empty-actions { display: flex; gap: 8px; }
+.weather-empty-actions .btn { min-height: 42px; padding: 6px 14px; font-size: 14px; }
+.weather-loading {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+}
+.weather-retry { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: none; }
+.weather-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+}
+.weather-loc {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); min-width: 0;
+}
+.weather-loc-name {
+  color: var(--ink); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;
+}
+.weather-time { white-space: nowrap; font-size: 12px; }
+.weather-refresh {
+  width: 26px; height: 26px; border-radius: 999px; border: 0; background: var(--surface);
+  color: var(--ink-2); font-size: 14px; line-height: 1; display: inline-grid; place-items: center;
+  padding: 0; margin-left: 2px;
+}
+.weather-refresh:active { background: var(--press); }
+.weather-refresh.spin { animation: weatherSpin 1s linear infinite; opacity: .65; }
+@keyframes weatherSpin { to { transform: rotate(360deg); } }
+
+.spray-badge, .spray-pill {
+  display: inline-flex; align-items: center; font-size: 12px; font-weight: 700;
+  border-radius: 999px; padding: 3px 9px; border: 1px solid transparent; white-space: nowrap;
+}
+.spray-pill { border-radius: 8px; padding: 2px 7px; font-size: 11.5px; }
+.spray-badge.ok, .spray-pill.ok {
+  background: var(--green-l); color: var(--green-d);
+  border-color: color-mix(in srgb, var(--leaf) 40%, var(--line));
+}
+.spray-badge.warn, .spray-pill.warn {
+  background: var(--gold-l); color: var(--gold-ink); border-color: var(--gold-line);
+}
+.spray-badge.no, .spray-pill.no {
+  background: var(--red-l); color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 30%, var(--line));
+}
+
+.weather-hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.weather-hero-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.weather-ico { font-size: 32px; line-height: 1; flex: none; }
+.weather-hero-text { min-width: 0; }
+.weather-temp-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.weather-temp { font-size: 28px; font-weight: 800; line-height: 1; color: var(--ink); }
+.weather-desc { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.weather-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.weather-range { text-align: right; flex: none; display: grid; gap: 1px; font-size: 12px; }
+.weather-range b { font-size: 13px; color: var(--ink); }
+
+.weather-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.weather-tab {
+  min-height: 36px; padding: 5px 6px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2);
+  font-size: 13px; font-weight: 700; transition: background-color .15s, color .15s, border-color .15s;
+}
+.weather-tab.on { background: var(--green); border-color: var(--green); color: var(--on-green); }
+
+.weather-panel { display: grid; gap: 8px; }
+.weather-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.weather-hour {
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  padding: 7px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+}
+.wh-time { font-size: 11.5px; color: var(--muted); }
+.wh-ico { font-size: 17px; line-height: 1.1; }
+.wh-temp { font-size: 13px; color: var(--ink); }
+.wh-rain { font-size: 11px; font-weight: 700; }
+.wh-rain.ok { color: var(--green-d); }
+.wh-rain.warn { color: var(--gold-ink); }
+.wh-rain.no { color: var(--red); }
+.wh-wind { font-size: 10.5px; color: var(--muted); }
+.spray-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 2px; }
+.spray-dot.ok { background: var(--leaf); }
+.spray-dot.warn { background: var(--gold); }
+.spray-dot.no { background: var(--red); }
+
+.weather-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.weather-slot {
+  border-radius: 13px; border: 1px solid var(--line); background: var(--surface);
+  padding: 9px 10px; display: grid; gap: 4px; justify-items: start;
+}
+.ws-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.ws-ico { font-size: 18px; line-height: 1; }
+.ws-meta { font-size: 12px; color: var(--muted); }
+
+.weather-days { display: grid; }
+.weather-day {
+  display: grid; grid-template-columns: 56px 26px minmax(0, 1fr) auto auto; align-items: center; gap: 6px;
+  padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 12.5px;
+}
+.weather-day:last-child { border-bottom: 0; }
+.wd-name { color: var(--ink); }
+.wd-ico { font-size: 17px; line-height: 1; text-align: center; }
+.wd-stat { color: var(--muted); white-space: nowrap; }
+.wd-temp { color: var(--ink); white-space: nowrap; }
+
+.weather-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding-top: 6px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted);
+}
+
 .desk-only { display: none !important; }
 
 /* ---------- จอกว้าง (คอม / แท็บเล็ตแนวนอน): เมนูด้านซ้าย ---------- */
@@ -1201,6 +1321,8 @@ div.set-row { cursor: default; }
 
   /* วันนี้: ปุ่มงานหลักเรียง 4 ช่องบนจอใหญ่ */
   .today-banner { margin: 0 0 -28px; padding: 24px 24px 92px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); }
+  .weather-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .weather-loc-name { max-width: 280px; }
   .type-grid.big { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .type-btn { min-height: 76px; }
   .type-btn.sm { min-height: 74px; font-size: 14px; }

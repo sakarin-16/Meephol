@@ -1,0 +1,235 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  WEATHER_CACHE_TTL_MS,
+  buildOpenMeteoUrl,
+  evaluateSpray,
+  isWeatherCacheFresh,
+  loadWeatherForCoords,
+  parseOpenMeteo,
+  readWeatherCache,
+  resolveGardenCoords,
+  wmoInfo,
+} from '../src/lib/weather.js'
+
+function memStorage() {
+  const m = new Map()
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  }
+}
+
+function makeOpenMeteoFixture() {
+  const times = []
+  const temps = []
+  const probs = []
+  const precs = []
+  const codes = []
+  const winds = []
+
+  const addDay = (ymd, cfg) => {
+    for (let h = 0; h < 24; h++) {
+      times.push(`${ymd}T${String(h).padStart(2, '0')}:00`)
+      const override = cfg(h)
+      temps.push(override.temp ?? 29)
+      probs.push(override.prob ?? 10)
+      precs.push(override.prec ?? 0)
+      codes.push(override.code ?? 1)
+      winds.push(override.wind ?? 6)
+    }
+  }
+
+  // วันนี้ 2026-12-24: เช้าดี (07–10 น.), 11 น. ฝนปรอย, 12 น. ฝนหนัก
+  addDay('2026-12-24', (h) => {
+    if (h === 11) return { temp: 33, prob: 45, prec: 0.4, code: 51, wind: 13 }
+    if (h >= 12 && h <= 14) return { temp: 31, prob: 75, prec: 2.2, code: 63, wind: 16 }
+    return { temp: 27 + (h % 5), prob: 10, prec: 0, code: 1, wind: 6 }
+  })
+
+  // พรุ่งนี้ 2026-12-25: เช้า-สายพ่นได้, บ่ายฝนหนัก, เย็นระวังฝนโปรย
+  addDay('2026-12-25', (h) => {
+    if (h >= 6 && h <= 8) return { temp: 26, prob: 10, prec: 0, code: 1, wind: 5 }
+    if (h >= 9 && h <= 11) return { temp: 30, prob: 20, prec: 0, code: 2, wind: 8 }
+    if (h >= 12 && h <= 15) return { temp: 32, prob: 70, prec: 3.1, code: 63, wind: 15 }
+    if (h >= 16 && h <= 18) return { temp: 28, prob: 40, prec: 0.3, code: 51, wind: 9 }
+    return { temp: 25, prob: 15, prec: 0, code: 2, wind: 5 }
+  })
+
+  return {
+    current: {
+      temperature_2m: 27.4,
+      relative_humidity_2m: 74,
+      weather_code: 2,
+      wind_speed_10m: 6.2,
+      precipitation_probability: 10,
+    },
+    hourly: {
+      time: times,
+      temperature_2m: temps,
+      precipitation_probability: probs,
+      precipitation: precs,
+      weather_code: codes,
+      wind_speed_10m: winds,
+    },
+    daily: {
+      time: [
+        '2026-12-24',
+        '2026-12-25',
+        '2026-12-26',
+        '2026-12-27',
+        '2026-12-28',
+        '2026-12-29',
+        '2026-12-30',
+      ],
+      weather_code: [63, 63, 0, 2, 95, 1, 51],
+      temperature_2m_max: [33, 32, 34, 33, 30, 33, 31],
+      temperature_2m_min: [23, 24, 23, 24, 23, 22, 24],
+      precipitation_probability_max: [75, 70, 10, 20, 85, 15, 40],
+      wind_speed_10m_max: [16, 15, 7, 8, 20, 9, 11],
+    },
+  }
+}
+
+describe('resolveGardenCoords', () => {
+  it('computes single plot centroid and uses plot name', () => {
+    const plots = [
+      {
+        id: 'p1',
+        name: 'แปลงเขาชะเมา',
+        latlngs: [
+          [12.90, 101.60],
+          [12.90, 101.70],
+          [13.00, 101.70],
+          [13.00, 101.60],
+        ],
+      },
+    ]
+    const c = resolveGardenCoords(plots, { name: 'สวนมีผล' })
+    expect(c.source).toBe('plots')
+    expect(c.label).toBe('แปลงเขาชะเมา')
+    expect(c.lat).toBeCloseTo(12.95, 4)
+    expect(c.lng).toBeCloseTo(101.65, 4)
+  })
+
+  it('averages multiple active plots and ignores soft-deleted plots', () => {
+    const plots = [
+      { id: 'p1', name: 'A', latlngs: [[12.0, 101.0], [12.0, 101.0], [12.0, 101.0]] },
+      { id: 'p2', name: 'B', latlngs: [[14.0, 103.0], [14.0, 103.0], [14.0, 103.0]] },
+      { id: 'p3', name: 'Deleted', deletedAt: 123, latlngs: [[20.0, 99.0], [20.0, 99.0], [20.0, 99.0]] },
+    ]
+    const c = resolveGardenCoords(plots, { name: 'สวนจันทบุรี' })
+    expect(c.source).toBe('plots')
+    expect(c.label).toBe('สวนจันทบุรี')
+    expect(c.lat).toBeCloseTo(13.0, 4)
+    expect(c.lng).toBeCloseTo(102.0, 4)
+  })
+
+  it('returns null when no plots, no GPS, and garden center is default Bangkok', () => {
+    const c = resolveGardenCoords([], { name: 'สวนของฉัน', center: [13.736, 100.523] }, null)
+    expect(c).toBeNull()
+  })
+
+  it('falls back to saved GPS or custom garden center', () => {
+    const fromGps = resolveGardenCoords([], null, { lat: 12.61, lng: 102.10, label: 'ตำแหน่งปัจจุบัน' })
+    expect(fromGps).toEqual({ lat: 12.61, lng: 102.1, label: 'ตำแหน่งปัจจุบัน', source: 'gps' })
+
+    const fromCenter = resolveGardenCoords([], { name: 'สวนระยอง', center: [12.68, 101.28] }, null)
+    expect(fromCenter).toEqual({ lat: 12.68, lng: 101.28, label: 'สวนระยอง', source: 'garden' })
+  })
+})
+
+describe('evaluateSpray & wmoInfo', () => {
+  it('classifies ok, warn, and no spray conditions accurately', () => {
+    expect(evaluateSpray({ rainProb: 15, rainMm: 0, windKmh: 8, weatherCode: 1 })).toEqual({
+      level: 'ok',
+      tag: 'เหมาะพ่นยา',
+    })
+    expect(evaluateSpray({ rainProb: 35, rainMm: 0, windKmh: 6, weatherCode: 2 })).toEqual({
+      level: 'warn',
+      tag: 'ระวังฝนโปรย',
+    })
+    expect(evaluateSpray({ rainProb: 10, rainMm: 0, windKmh: 14, weatherCode: 0 })).toEqual({
+      level: 'warn',
+      tag: 'ลมเริ่มแรง',
+    })
+    expect(evaluateSpray({ rainProb: 65, rainMm: 0, windKmh: 6, weatherCode: 2 })).toEqual({
+      level: 'no',
+      tag: 'เสี่ยงฝนชะยา',
+    })
+    expect(evaluateSpray({ rainProb: 10, rainMm: 0, windKmh: 20, weatherCode: 0 })).toEqual({
+      level: 'no',
+      tag: 'ลมแรงจัด',
+    })
+  })
+
+  it('maps WMO codes to Thai labels and icons', () => {
+    expect(wmoInfo(0)).toEqual({ icon: '☀️', desc: 'ฟ้าโปร่ง' })
+    expect(wmoInfo(95)).toEqual({ icon: '⛈️', desc: 'พายุฝนฟ้าคะนอง' })
+  })
+})
+
+describe('parseOpenMeteo', () => {
+  it('extracts next 6 Bangkok hours, tomorrow 4 spray slots, and 7 daily rows', () => {
+    // 2026-12-24 07:15 Asia/Bangkok = 2026-12-24T00:15:00Z
+    const now = new Date('2026-12-24T00:15:00Z')
+    const parsed = parseOpenMeteo(makeOpenMeteoFixture(), now)
+
+    expect(parsed.updatedLabel).toBe('07:15')
+    expect(parsed.current.temp).toBe(27)
+    expect(parsed.current.humidity).toBe(74)
+    expect(parsed.next6Hours).toHaveLength(6)
+    expect(parsed.next6Hours[0].hourLabel).toBe('07น.')
+    expect(parsed.next6Hours[5].hourLabel).toBe('12น.')
+    expect(parsed.todayBadge).toEqual({ level: 'ok', text: 'พ่นยาได้ถึง 11:00' })
+
+    expect(parsed.tomorrow.slots).toHaveLength(4)
+    expect(parsed.tomorrow.slots[0].spray.level).toBe('ok')
+    expect(parsed.tomorrow.slots[1].spray.level).toBe('ok')
+    expect(parsed.tomorrow.slots[2].spray.level).toBe('no')
+    expect(parsed.tomorrow.slots[3].spray.level).toBe('warn')
+    expect(parsed.tomorrow.badge).toEqual({ level: 'warn', text: 'พรุ่งนี้เช้าพ่นได้ (บ่ายมีฝน)' })
+
+    expect(parsed.daily).toHaveLength(7)
+    expect(parsed.daily[0].dayLabel).toBe('วันนี้')
+    expect(parsed.daily[1].dayLabel).toBe('พรุ่งนี้')
+    expect(parsed.daily[2].dayTag).toBe('ดีทั้งวัน')
+    expect(parsed.daily[4].dayTag).toBe('งดพ่นยา')
+  })
+})
+
+describe('loadWeatherForCoords & cache', () => {
+  it('builds Open-Meteo URL with Bangkok timezone and 7 forecast days', () => {
+    const url = buildOpenMeteoUrl(12.95123, 101.65432)
+    expect(url).toContain('latitude=12.9512')
+    expect(url).toContain('longitude=101.6543')
+    expect(url).toContain('timezone=Asia%2FBangkok')
+    expect(url).toContain('forecast_days=7')
+  })
+
+  it('caches fresh response for 3 hours and serves stale cache on network error', async () => {
+    const storage = memStorage()
+    const okFetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => makeOpenMeteoFixture(),
+    }))
+
+    const first = await loadWeatherForCoords(12.95, 101.65, { fetchFn: okFetch, storage })
+    expect(first.fromCache).toBe(false)
+    expect(first.stale).toBe(false)
+    expect(okFetch).toHaveBeenCalledTimes(1)
+
+    const second = await loadWeatherForCoords(12.95, 101.65, { fetchFn: okFetch, storage })
+    expect(second.fromCache).toBe(true)
+    expect(okFetch).toHaveBeenCalledTimes(1)
+
+    // บังคับให้แคชหมดอายุแล้วจำลองเน็ตหลุด → ต้องคืนข้อมูลแคชเดิมแบบ stale
+    const cached = readWeatherCache(12.95, 101.65, storage)
+    expect(isWeatherCacheFresh(cached, cached.fetchedAt + WEATHER_CACHE_TTL_MS + 1)).toBe(false)
+    const failFetch = vi.fn(async () => { throw new Error('network down') })
+    const fallback = await loadWeatherForCoords(12.95, 101.65, { force: true, fetchFn: failFetch, storage })
+    expect(fallback.stale).toBe(true)
+    expect(fallback.fromCache).toBe(true)
+    expect(fallback.data.current.temp).toBe(27)
+  })
+})

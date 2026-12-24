@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db.js'
-import { useActivityTypes, usePlots, useProducts } from '../../db/hooks.js'
+import { useActivityTypes, useGarden, usePlots, useProducts } from '../../db/hooks.js'
 import { money, thaiDate, todayLocal } from '../../lib/format.js'
 import { fetchLatestAnnouncement } from '../../lib/community.js'
 import Icon from '../../components/Icon.jsx'
 import ActivityRow from './ActivityRow.jsx'
+import WeatherCard from './WeatherCard.jsx'
 import { useSummaries } from './useSummaries.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 
@@ -16,6 +17,7 @@ const TINT_CLS = ['ico-water', 'ico-leaf', 'ico-cream', 'ico-warm']
 
 export default function TodayPage() {
   const types = useActivityTypes()
+  const garden = useGarden()
   const summaries = useSummaries()
   const plots = usePlots()
   const products = useProducts()
@@ -92,6 +94,8 @@ export default function TodayPage() {
           <Link to="/settings" className="btn btn-gold">สำรองเลย</Link>
         </div>
       )}
+
+      <WeatherCard plots={plots} garden={garden} />
 
       <div className="card quick-card" data-tour="today-types">
         <div className="quick-head">
