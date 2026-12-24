@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import {
+  formatShortCoords,
+  listWeatherPlots,
   loadWeatherForCoords,
   readSavedGps,
+  readSelectedWeatherPlot,
   readWeatherCache,
   resolveGardenCoords,
   writeSavedGps,
+  writeSelectedWeatherPlot,
 } from '../../lib/weather.js'
+import { readAreaCache, reverseGeocodeArea } from '../../lib/geocode.js'
 import { trackEvent } from '../../lib/analytics.js'
 import { useUi } from '../../components/ui.jsx'
 
@@ -18,16 +23,28 @@ const TABS = [
 
 export default function WeatherCard({ plots, garden }) {
   const ui = useUi()
+  const gardenKey = garden?.id || 'default'
   const [savedGps, setSavedGps] = useState(() => readSavedGps())
+  const [selectedPlotId, setSelectedPlotId] = useState(() => readSelectedWeatherPlot(gardenKey))
   const [tab, setTab] = useState('hourly')
   const [locating, setLocating] = useState(false)
 
+  useEffect(() => {
+    setSelectedPlotId(readSelectedWeatherPlot(gardenKey))
+  }, [gardenKey])
+
+  const weatherPlots = useMemo(() => listWeatherPlots(plots), [plots])
   const coords = useMemo(
-    () => resolveGardenCoords(plots, garden, savedGps),
-    [plots, garden, savedGps],
+    () => resolveGardenCoords(plots, garden, savedGps, selectedPlotId),
+    [plots, garden, savedGps, selectedPlotId],
   )
   const latKey = coords ? coords.lat.toFixed(4) : ''
   const lngKey = coords ? coords.lng.toFixed(4) : ''
+
+  const [areaName, setAreaName] = useState(() => {
+    if (!coords) return ''
+    return readAreaCache(coords.lat, coords.lng)?.name || ''
+  })
 
   const [state, setState] = useState(() => {
     if (!coords) return { data: null, loading: false, stale: false, error: '' }
@@ -59,6 +76,7 @@ export default function WeatherCard({ plots, garden }) {
     let alive = true
     const lat = Number(latKey)
     const lng = Number(lngKey)
+
     const cached = readWeatherCache(lat, lng)
     setState({ data: cached, loading: !cached, stale: false, error: '' })
     loadWeatherForCoords(lat, lng)
@@ -73,8 +91,23 @@ export default function WeatherCard({ plots, garden }) {
           error: prev.data ? '' : (e?.message || 'โหลดพยากรณ์อากาศไม่สำเร็จ'),
         }))
       })
+
+    const cachedArea = readAreaCache(lat, lng)?.name || ''
+    setAreaName(cachedArea)
+    reverseGeocodeArea(lat, lng)
+      .then((name) => {
+        if (alive && name) setAreaName(name)
+      })
+      .catch(() => {})
+
     return () => { alive = false }
   }, [latKey, lngKey])
+
+  const pickPlot = (id) => {
+    setSelectedPlotId(id)
+    writeSelectedWeatherPlot(gardenKey, id)
+    trackEvent('weather_plot_switch')
+  }
 
   const useCurrentGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -131,12 +164,14 @@ export default function WeatherCard({ plots, garden }) {
   }
 
   const { data, loading, stale, error } = state
+  const coordText = formatShortCoords(coords.lat, coords.lng)
+  const areaLine = areaName ? `${areaName} · ${coordText}` : `พิกัด ${coordText}`
 
   if (!data && loading) {
     return (
       <div className="card weather-card weather-loading" aria-busy="true">
         <span aria-hidden="true">⛅</span>
-        <span className="small muted">กำลังดึงพยากรณ์อากาศ {coords.label}…</span>
+        <span className="small muted">กำลังดึงพยากรณ์อากาศ {coords.label} ({coordText})…</span>
       </div>
     )
   }
@@ -176,12 +211,27 @@ export default function WeatherCard({ plots, garden }) {
       range: `${data.current.tempMax}° / ${data.current.tempMin}°`,
     }
 
+  const creditText = areaName ? 'Open-Meteo · © OpenStreetMap' : 'Open-Meteo'
+
   return (
     <div className="card weather-card" data-tour="today-weather">
       <div className="weather-top">
         <div className="weather-loc">
           <span aria-hidden="true">📍</span>
-          <b className="weather-loc-name">{coords.label}</b>
+          {weatherPlots.length > 1 ? (
+            <select
+              className="weather-plot-select"
+              aria-label="เลือกแปลงดูพยากรณ์อากาศ"
+              value={coords.plotId}
+              onChange={(e) => pickPlot(e.target.value)}
+            >
+              {weatherPlots.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          ) : (
+            <b className="weather-loc-name">{coords.label}</b>
+          )}
           <span className="weather-time num">
             {stale ? `· ออฟไลน์ ${data.updatedLabel}` : `· ${data.updatedLabel}`}
           </span>
@@ -200,6 +250,10 @@ export default function WeatherCard({ plots, garden }) {
           {badge.level === 'ok' ? '✓ ' : badge.level === 'warn' ? '⚠ ' : '✕ '}
           {badge.text}
         </span>
+      </div>
+
+      <div className="weather-area num" title={`พิกัดอ้างอิงจริง: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`}>
+        {areaLine}
       </div>
 
       <div className="weather-hero">
@@ -250,7 +304,7 @@ export default function WeatherCard({ plots, garden }) {
           </div>
           <div className="weather-foot">
             <span>🟢 เหมาะพ่นยา · 🟡 ระวังฝนหรือลม · 🔴 เลี่ยงพ่น</span>
-            <span>Open-Meteo</span>
+            <span>{creditText}</span>
           </div>
         </div>
       )}
@@ -273,7 +327,7 @@ export default function WeatherCard({ plots, garden }) {
           </div>
           <div className="weather-foot">
             <span>เกณฑ์แนะนำจากโอกาสฝนและลม (หน่วย กม./ชม.)</span>
-            <span>Open-Meteo</span>
+            <span>{creditText}</span>
           </div>
         </div>
       )}
@@ -292,8 +346,8 @@ export default function WeatherCard({ plots, garden }) {
             ))}
           </div>
           <div className="weather-foot">
-            <span>พยากรณ์เฉพาะพิกัดสวน (ECMWF / GFS)</span>
-            <span>Open-Meteo</span>
+            <span>พยากรณ์เฉพาะพิกัดแปลง (ECMWF / GFS)</span>
+            <span>{creditText}</span>
           </div>
         </div>
       )}

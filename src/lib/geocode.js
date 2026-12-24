@@ -8,6 +8,99 @@ export function placeUrl(q) {
   return u.toString()
 }
 
+export function reversePlaceUrl(lat, lng) {
+  const u = new URL('https://nominatim.openstreetmap.org/reverse')
+  u.search = new URLSearchParams({
+    format: 'jsonv2',
+    lat: Number(lat).toFixed(4),
+    lon: Number(lng).toFixed(4),
+    zoom: '14',
+    'accept-language': 'th',
+  }).toString()
+  return u.toString()
+}
+
+const AREA_CACHE_PREFIX = 'meephon:areaName:v1:'
+const AREA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000 // แคชชื่อพื้นที่ 30 วัน
+
+function shortenThaiAdmin(text) {
+  return String(text || '')
+    .trim()
+    .replace(/^ตำบล\s*/, 'ต.')
+    .replace(/^แขวง\s*/, 'แขวง')
+    .replace(/^อำเภอ\s*/, 'อ.')
+    .replace(/^เขต\s*/, 'เขต')
+    .replace(/^จังหวัด\s*/, 'จ.')
+}
+
+// แปลงผลลัพธ์ reverse geocoding เป็นชื่อพื้นที่สั้นอ่านง่าย เช่น "ต.ห้วยทับมอญ อ.เขาชะเมา จ.ระยอง"
+export function formatThaiAreaName(json) {
+  const a = json?.address
+  if (!a || typeof a !== 'object') return ''
+  const rawParts = [
+    a.suburb || a.quarter || a.village || a.hamlet || a.municipality || a.town,
+    a.county || a.city_district || a.district || a.city,
+    a.state || a.province,
+  ]
+  const out = []
+  const seen = new Set()
+  for (const raw of rawParts) {
+    if (!raw) continue
+    const clean = String(raw).trim()
+    if (!clean || isNoise(clean)) continue
+    const short = shortenThaiAdmin(clean)
+    const key = short.replace(/^(ต\.|อ\.|จ\.|แขวง|เขต)/, '')
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(short)
+  }
+  return out.join(' ')
+}
+
+export function areaCacheKey(lat, lng) {
+  return `${AREA_CACHE_PREFIX}${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}`
+}
+
+export function readAreaCache(lat, lng, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) return null
+  try {
+    const raw = storage.getItem(areaCacheKey(lat, lng))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed?.name || !parsed?.savedAt) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function writeAreaCache(lat, lng, name, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage || !name) return
+  try {
+    storage.setItem(areaCacheKey(lat, lng), JSON.stringify({ name, savedAt: Date.now() }))
+  } catch {
+    /* ignore */
+  }
+}
+
+// ดึงชื่อตำบล/อำเภอ/จังหวัดจริงจากพิกัด (แคช 30 วัน ออฟไลน์ไม่ยิงเน็ต)
+export async function reverseGeocodeArea(lat, lng, { fetchJson = defaultFetchJson, storage } = {}) {
+  const cached = readAreaCache(lat, lng, storage)
+  if (cached && Date.now() - cached.savedAt < AREA_CACHE_TTL_MS) {
+    return cached.name
+  }
+  const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  if (!online) return cached?.name || ''
+  try {
+    const json = await fetchJson(reversePlaceUrl(lat, lng))
+    const name = formatThaiAreaName(json)
+    if (name) writeAreaCache(lat, lng, name, storage)
+    return name || cached?.name || ''
+  } catch {
+    return cached?.name || ''
+  }
+}
+
 const defaultFetchJson = async (url) => {
   const res = await fetch(url, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`search ${res.status}`)

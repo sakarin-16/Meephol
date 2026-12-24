@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { searchPlaces, placeUrl } from '../src/lib/geocode.js'
+import { describe, it, expect, vi } from 'vitest'
+import { formatThaiAreaName, placeUrl, reverseGeocodeArea, reversePlaceUrl, searchPlaces } from '../src/lib/geocode.js'
 
 const KHLUNG = {
   place_id: 258129474,
@@ -61,5 +61,46 @@ describe('searchPlaces', () => {
   it('passes network failures on to the caller', async () => {
     const fetchJson = async () => { throw new TypeError('Failed to fetch') }
     await expect(searchPlaces('ขลุง', { fetchJson })).rejects.toThrow('Failed to fetch')
+  })
+})
+
+describe('reverseGeocodeArea', () => {
+  it('formats Thai tambon/amphoe/province cleanly without duplicates', () => {
+    const url = new URL(reversePlaceUrl(12.95123, 101.65432))
+    expect(url.pathname).toBe('/reverse')
+    expect(url.searchParams.get('accept-language')).toBe('th')
+
+    expect(formatThaiAreaName({
+      address: {
+        suburb: 'ตำบลห้วยทับมอญ',
+        county: 'อำเภอเขาชะเมา',
+        state: 'จังหวัดระยอง',
+        country: 'ประเทศไทย',
+      },
+    })).toBe('ต.ห้วยทับมอญ อ.เขาชะเมา จ.ระยอง')
+
+    expect(formatThaiAreaName({
+      address: {
+        town: 'อำเภอเขาชะเมา',
+        county: 'อำเภอเขาชะเมา',
+        state: 'จังหวัดระยอง',
+      },
+    })).toBe('อ.เขาชะเมา จ.ระยอง')
+  })
+
+  it('caches resolved area name in storage to avoid repeat requests', async () => {
+    const store = new Map()
+    const storage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    }
+    const fetchJson = vi.fn(async () => ({
+      address: { village: 'ตำบลน้ำเป็น', county: 'อำเภอเขาชะเมา', state: 'จังหวัดระยอง' },
+    }))
+    const first = await reverseGeocodeArea(12.951, 101.654, { fetchJson, storage })
+    const second = await reverseGeocodeArea(12.951, 101.654, { fetchJson, storage })
+    expect(first).toBe('ต.น้ำเป็น อ.เขาชะเมา จ.ระยอง')
+    expect(second).toBe('ต.น้ำเป็น อ.เขาชะเมา จ.ระยอง')
+    expect(fetchJson).toHaveBeenCalledTimes(1)
   })
 })

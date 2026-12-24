@@ -2,6 +2,7 @@ import { DEFAULT_CENTER } from '../config.js'
 
 export const WEATHER_CACHE_TTL_MS = 3 * 60 * 60 * 1000 // แคชในเครื่อง 3 ชั่วโมง
 export const WEATHER_GPS_KEY = 'meephon:weatherGps:v1'
+const WEATHER_PLOT_PREFIX = 'meephon:weatherPlot:v1:'
 const CACHE_PREFIX = 'meephon:weatherCache:v2:'
 const BANGKOK_TZ = 'Asia/Bangkok'
 
@@ -44,10 +45,9 @@ function isDefaultBangkok(center) {
   return Math.abs(lat - DEFAULT_CENTER[0]) < 0.005 && Math.abs(lng - DEFAULT_CENTER[1]) < 0.005
 }
 
-// หาจุดกึ่งกลางจากแปลงที่วาดไว้ (แยกพิกัดใครพิกัดมันตามสวนของผู้ใช้)
-export function resolveGardenCoords(plots = [], garden = null, savedGps = null) {
-  const centroids = []
-  let singlePlotName = ''
+// คืนรายการแปลงทั้งหมดที่วาดพิกัดแล้ว พร้อมจุดกึ่งกลางของแต่ละแปลง
+export function listWeatherPlots(plots = []) {
+  const out = []
   for (const p of plots || []) {
     if (!p || p.deletedAt || !Array.isArray(p.latlngs) || p.latlngs.length < 3) continue
     let sLat = 0
@@ -63,18 +63,30 @@ export function resolveGardenCoords(plots = [], garden = null, savedGps = null) 
       }
     }
     if (n >= 3) {
-      centroids.push({ lat: sLat / n, lng: sLng / n, name: p.name || '' })
-      singlePlotName = p.name || ''
+      out.push({
+        id: p.id,
+        name: p.name || 'แปลงในสวน',
+        color: p.color || '',
+        lat: sLat / n,
+        lng: sLng / n,
+      })
     }
   }
+  return out
+}
 
-  if (centroids.length > 0) {
-    const lat = centroids.reduce((s, c) => s + c.lat, 0) / centroids.length
-    const lng = centroids.reduce((s, c) => s + c.lng, 0) / centroids.length
-    const label = centroids.length === 1
-      ? (singlePlotName || garden?.name || 'พิกัดแปลงในสวน')
-      : (garden?.name || `พิกัด ${centroids.length} แปลงในสวน`)
-    return { lat, lng, label, source: 'plots' }
+// หาพิกัดสำหรับดึงพยากรณ์อากาศ (แยกรายแปลงตามแปลงที่เลือก ไม่เฉลี่ยรวมหลายแปลงที่อยู่ไกลกัน)
+export function resolveGardenCoords(plots = [], garden = null, savedGps = null, selectedPlotId = '') {
+  const weatherPlots = listWeatherPlots(plots)
+  if (weatherPlots.length > 0) {
+    const chosen = (selectedPlotId && weatherPlots.find((p) => p.id === selectedPlotId)) || weatherPlots[0]
+    return {
+      lat: chosen.lat,
+      lng: chosen.lng,
+      label: chosen.name,
+      source: 'plot',
+      plotId: chosen.id,
+    }
   }
 
   if (savedGps && isValidCoord(Number(savedGps.lat), Number(savedGps.lng))) {
@@ -83,6 +95,7 @@ export function resolveGardenCoords(plots = [], garden = null, savedGps = null) 
       lng: Number(savedGps.lng),
       label: savedGps.label || 'ตำแหน่งปัจจุบัน',
       source: 'gps',
+      plotId: '',
     }
   }
 
@@ -92,10 +105,35 @@ export function resolveGardenCoords(plots = [], garden = null, savedGps = null) 
       lng: Number(garden.center[1]),
       label: garden.name || 'พิกัดแผนที่สวน',
       source: 'garden',
+      plotId: '',
     }
   }
 
   return null
+}
+
+export function readSelectedWeatherPlot(gardenId = 'default', storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage || !gardenId) return ''
+  try {
+    return storage.getItem(`${WEATHER_PLOT_PREFIX}${gardenId}`) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function writeSelectedWeatherPlot(gardenId = 'default', plotId = '', storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage || !gardenId) return
+  try {
+    if (plotId) storage.setItem(`${WEATHER_PLOT_PREFIX}${gardenId}`, plotId)
+    else storage.removeItem(`${WEATHER_PLOT_PREFIX}${gardenId}`)
+  } catch {
+    /* ignore */
+  }
+}
+
+export function formatShortCoords(lat, lng) {
+  if (!isValidCoord(Number(lat), Number(lng))) return ''
+  return `${Number(lat).toFixed(3)}, ${Number(lng).toFixed(3)}`
 }
 
 // ประเมินความเหมาะสมการพ่นยาจากโอกาสฝน ปริมาณฝน และความเร็วลม (แยกระหว่างฝนกับลมชัดเจน)

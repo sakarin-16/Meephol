@@ -3,7 +3,9 @@ import {
   WEATHER_CACHE_TTL_MS,
   buildOpenMeteoUrl,
   evaluateSpray,
+  formatShortCoords,
   isWeatherCacheFresh,
+  listWeatherPlots,
   loadWeatherForCoords,
   parseOpenMeteo,
   readWeatherCache,
@@ -91,7 +93,7 @@ function makeOpenMeteoFixture() {
   }
 }
 
-describe('resolveGardenCoords', () => {
+describe('resolveGardenCoords & listWeatherPlots', () => {
   it('computes single plot centroid and uses plot name', () => {
     const plots = [
       {
@@ -106,23 +108,33 @@ describe('resolveGardenCoords', () => {
       },
     ]
     const c = resolveGardenCoords(plots, { name: 'สวนมีผล' })
-    expect(c.source).toBe('plots')
+    expect(c.source).toBe('plot')
+    expect(c.plotId).toBe('p1')
     expect(c.label).toBe('แปลงเขาชะเมา')
     expect(c.lat).toBeCloseTo(12.95, 4)
     expect(c.lng).toBeCloseTo(101.65, 4)
+    expect(formatShortCoords(c.lat, c.lng)).toBe('12.950, 101.650')
   })
 
-  it('averages multiple active plots and ignores soft-deleted plots', () => {
+  it('picks each individual plot instead of averaging distant plots and ignores deleted plots', () => {
     const plots = [
-      { id: 'p1', name: 'A', latlngs: [[12.0, 101.0], [12.0, 101.0], [12.0, 101.0]] },
-      { id: 'p2', name: 'B', latlngs: [[14.0, 103.0], [14.0, 103.0], [14.0, 103.0]] },
+      { id: 'p1', name: 'แปลงเขาชะเมา', latlngs: [[12.95, 101.65], [12.95, 101.65], [12.95, 101.65]] },
+      { id: 'p2', name: 'แปลงจันทบุรี', latlngs: [[12.61, 102.10], [12.61, 102.10], [12.61, 102.10]] },
       { id: 'p3', name: 'Deleted', deletedAt: 123, latlngs: [[20.0, 99.0], [20.0, 99.0], [20.0, 99.0]] },
     ]
-    const c = resolveGardenCoords(plots, { name: 'สวนจันทบุรี' })
-    expect(c.source).toBe('plots')
-    expect(c.label).toBe('สวนจันทบุรี')
-    expect(c.lat).toBeCloseTo(13.0, 4)
-    expect(c.lng).toBeCloseTo(102.0, 4)
+    expect(listWeatherPlots(plots).map((p) => p.id)).toEqual(['p1', 'p2'])
+
+    const first = resolveGardenCoords(plots, { name: 'สวนมีผล' })
+    expect(first.plotId).toBe('p1')
+    expect(first.label).toBe('แปลงเขาชะเมา')
+    expect(first.lat).toBeCloseTo(12.95, 4)
+    expect(first.lng).toBeCloseTo(101.65, 4)
+
+    const second = resolveGardenCoords(plots, { name: 'สวนมีผล' }, null, 'p2')
+    expect(second.plotId).toBe('p2')
+    expect(second.label).toBe('แปลงจันทบุรี')
+    expect(second.lat).toBeCloseTo(12.61, 4)
+    expect(second.lng).toBeCloseTo(102.1, 4)
   })
 
   it('returns null when no plots, no GPS, and garden center is default Bangkok', () => {
@@ -132,10 +144,10 @@ describe('resolveGardenCoords', () => {
 
   it('falls back to saved GPS or custom garden center', () => {
     const fromGps = resolveGardenCoords([], null, { lat: 12.61, lng: 102.10, label: 'ตำแหน่งปัจจุบัน' })
-    expect(fromGps).toEqual({ lat: 12.61, lng: 102.1, label: 'ตำแหน่งปัจจุบัน', source: 'gps' })
+    expect(fromGps).toEqual({ lat: 12.61, lng: 102.1, label: 'ตำแหน่งปัจจุบัน', source: 'gps', plotId: '' })
 
     const fromCenter = resolveGardenCoords([], { name: 'สวนระยอง', center: [12.68, 101.28] }, null)
-    expect(fromCenter).toEqual({ lat: 12.68, lng: 101.28, label: 'สวนระยอง', source: 'garden' })
+    expect(fromCenter).toEqual({ lat: 12.68, lng: 101.28, label: 'สวนระยอง', source: 'garden', plotId: '' })
   })
 })
 
