@@ -140,7 +140,7 @@ export default function WeatherCard({ plots, garden }) {
   // กรณียังไม่มีพิกัดแปลงและยังไม่เคยกดตำแหน่งปัจจุบัน
   if (!coords) {
     return (
-      <div className="card weather-card weather-empty">
+      <div className="card weather-card weather-empty" data-tour="today-weather">
         <div className="weather-empty-main">
           <span className="weather-empty-ico" aria-hidden="true">⛅</span>
           <div className="grow">
@@ -169,7 +169,7 @@ export default function WeatherCard({ plots, garden }) {
 
   if (!data && loading) {
     return (
-      <div className="card weather-card weather-loading" aria-busy="true">
+      <div className="card weather-card weather-loading" data-tour="today-weather" aria-busy="true">
         <span aria-hidden="true">⛅</span>
         <span className="small muted">กำลังดึงพยากรณ์อากาศ {coords.label} ({coordText})…</span>
       </div>
@@ -178,7 +178,7 @@ export default function WeatherCard({ plots, garden }) {
 
   if (!data && error) {
     return (
-      <div className="card weather-card weather-loading">
+      <div className="card weather-card weather-loading" data-tour="today-weather">
         <span className="small muted grow">⛅ {error}</span>
         <button type="button" className="btn btn-soft weather-retry" onClick={() => refresh(true)}>
           ลองใหม่

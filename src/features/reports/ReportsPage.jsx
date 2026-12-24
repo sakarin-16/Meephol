@@ -126,7 +126,7 @@ export default function ReportsPage() {
     <section className="page viz-root">
       <div className="page-head">
         <h1>รายงาน</h1>
-        <button type="button" className="btn" onClick={() => setExportOpen(true)}>
+        <button type="button" className="btn" data-tour="reports-export" onClick={() => setExportOpen(true)}>
           <Icon name="share" size={18} />
           แชร์ / ส่งออก
         </button>

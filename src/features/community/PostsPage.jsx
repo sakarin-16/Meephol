@@ -94,7 +94,7 @@ export default function PostsPage() {
       </div>
 
       {/* กล่องตั้งโพสต์แบบ Facebook อยู่บนสุด เห็นชัดกดง่าย */}
-      <button type="button" className="card composer-bar" onClick={openComposer}>
+      <button type="button" className="card composer-bar" data-tour="posts-composer" onClick={openComposer}>
         <span className="composer-ico" aria-hidden="true"><Icon name="edit" size={20} /></span>
         <span className="grow composer-prompt">
           {auth?.user
@@ -107,7 +107,7 @@ export default function PostsPage() {
       </button>
 
       {/* ปุ่มกรองหมวดใหญ่ ชัด อ่านง่าย */}
-      <div className="type-chips" role="tablist" aria-label="หมวดหมู่โพสต์">
+      <div className="type-chips" role="tablist" aria-label="หมวดหมู่โพสต์" data-tour="posts-filter">
         {FILTER_TABS.map((t) => (
           <button
             key={t}

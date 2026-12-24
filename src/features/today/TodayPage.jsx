@@ -123,18 +123,18 @@ export default function TodayPage() {
       </div>
 
       <div className="tools-grid" data-tour="today-tools">
-        <Link to="/plots" className="card tool-card">
-          <span className="tool-ico green" aria-hidden="true"><Icon name="map" size={22} /></span>
+        <Link to="/plots" className="card tool-card tool-card-plots">
+          <span className="tool-ico green" aria-hidden="true"><Icon name="map" size={20} /></span>
           <span className="tool-text">
             <b>แผนที่แปลง</b>
-            <small className="muted">{plots?.length ? `${plots.length} แปลงในสวน` : 'วาดแปลงและคำนวณไร่'}</small>
+            <small>{plots?.length ? `${plots.length} แปลงในสวน` : 'วาดแปลงคำนวณไร่'}</small>
           </span>
         </Link>
-        <Link to="/weigh" className="card tool-card">
-          <span className="tool-ico gold" aria-hidden="true"><Icon name="scale" size={22} /></span>
+        <Link to="/weigh" className="card tool-card tool-card-weigh">
+          <span className="tool-ico gold" aria-hidden="true"><Icon name="scale" size={20} /></span>
           <span className="tool-text">
             <b>ชั่งผลผลิต</b>
-            <small className="muted">หักเข่ง แยกเกรด ออกบิล</small>
+            <small>หักเข่ง แยกเกรด ออกบิล</small>
           </span>
         </Link>
       </div>

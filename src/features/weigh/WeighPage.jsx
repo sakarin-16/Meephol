@@ -97,7 +97,7 @@ export default function WeighPage() {
   return (
     <section className="page weigh">
       {live.cloudEnabled && (
-        <div className="weigh-modes" role="group" aria-label="โหมดการชั่ง">
+        <div className="weigh-modes" role="group" aria-label="โหมดการชั่ง" data-tour="weigh-modes">
           <button type="button" className={`mode-btn ${!live.roomCode ? 'on' : ''}`} onClick={() => live.roomCode && live.stopLive()}>
             จดคนเดียว
           </button>

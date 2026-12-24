@@ -104,7 +104,7 @@ function InstallHelp({ open, onClose }) {
   )
 }
 
-const TOUR_ICON = { welcome: 'today', plots: 'map', stock: 'box', weigh: 'scale', reports: 'chart', calendar: 'calendar' }
+const TOUR_ICON = { welcome: 'today', plots: 'map', stock: 'box', weigh: 'scale', reports: 'chart', community: 'chat', calendar: 'calendar' }
 const CONTACT_TINT = { phone: 'green', fb: 'blue', mail: 'gold' }
 
 export default function AppTab({ theme, setTheme, storage }) {
@@ -166,7 +166,7 @@ export default function AppTab({ theme, setTheme, storage }) {
 
       <p className="set-group-f">
         พื้นที่เก็บข้อมูล: {storage?.persisted ? 'ล็อกไว้ ไม่ถูกลบอัตโนมัติ' : 'ยังไม่ล็อก (ติดตั้งแอปลงหน้าจอหลักจะช่วยได้)'}{storage?.usedMb != null && ` · ใช้ไป ${storage.usedMb.toFixed(1)} MB`}
-        <br />ภาพดาวเทียม © Esri, Maxar, Earthstar Geographics
+        <br />ภาพดาวเทียม © Esri, Maxar, Earthstar Geographics · อากาศ Open-Meteo · พื้นที่ © OpenStreetMap
       </p>
 
       <InstallHelp open={help} onClose={closeHelp} />

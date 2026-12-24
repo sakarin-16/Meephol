@@ -4,7 +4,7 @@ import { placeCard } from '../src/features/tour/place.js'
 
 describe('tours', () => {
   it('has a guide for every main page plus the welcome tour', () => {
-    expect(TOURS.map((t) => t.id)).toEqual(['welcome', 'plots', 'stock', 'weigh', 'reports', 'calendar'])
+    expect(TOURS.map((t) => t.id)).toEqual(['welcome', 'plots', 'stock', 'weigh', 'reports', 'community', 'calendar'])
   })
 
   it('gives every step a title and an explanation', () => {

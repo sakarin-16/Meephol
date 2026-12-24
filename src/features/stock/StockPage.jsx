@@ -55,7 +55,7 @@ export default function StockPage() {
       </div>
 
       {products.length > 0 && (
-        <div className="search-box">
+        <div className="search-box" data-tour="stock-search">
           <Icon name="search" size={18} />
           <input
             value={q}
