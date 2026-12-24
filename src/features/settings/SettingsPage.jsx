@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router'
-import Icon from '../../components/Icon.jsx'
 import { useUi } from '../../components/ui.jsx'
 import { db } from '../../db/db.js'
-import { insert, update, softDelete, setSetting } from '../../db/repo.js'
-import { useActivityTypes, useGarden } from '../../db/hooks.js'
+import { update, setSetting } from '../../db/repo.js'
+import { useGarden } from '../../db/hooks.js'
 import { useGardenId } from '../../GardenContext.js'
 import { applyTheme } from '../../theme.js'
-import Sheet from '../../components/Sheet.jsx'
 import { Group, Row } from '../../components/ListGroup.jsx'
 import { shareOrDownload } from '../../lib/share.js'
 import { exportAll, importAll, validateBackup } from '../../lib/backup.js'
@@ -17,19 +15,15 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import ProfileSheet from '../auth/ProfileSheet.jsx'
 import AppTab from './AppTab.jsx'
 
-const ICONS = ['💧', '🌱', '🧴', '✂️', '🌿', '🌼', '🧺', '📝', '🚜', '🪣', '🐝', '🍂', '🔥', '🧪']
-
 export default function SettingsPage() {
   const gardenId = useGardenId()
   const garden = useGarden()
-  const types = useActivityTypes()
   const ui = useUi()
   const auth = useAuth()
   const theme = useLiveQuery(async () => (await db.settings.get('theme'))?.value || 'light', [])
   const lastBackup = useLiveQuery(async () => (await db.settings.get('lastBackupAt'))?.value ?? null, [])
   const [storage, setStorage] = useState(null)
   const fileRef = useRef()
-  const [typesOpen, setTypesOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [sp, setSp] = useSearchParams()
   const tab = sp.get('tab') === 'app' ? 'app' : 'garden'
@@ -42,7 +36,7 @@ export default function SettingsPage() {
     })()
   }, [])
 
-  if (!garden || !types) return <section className="page" />
+  if (!garden) return <section className="page" />
 
   const setTheme = async (t) => {
     await setSetting('theme', t)
@@ -207,66 +201,11 @@ export default function SettingsPage() {
             <Row icon="share" tint="green" title="สำรองข้อมูล" sub={`ล่าสุด: ${lastBackup ? thaiDate(ymd(new Date(lastBackup))) : 'ยังไม่เคย'}`} onClick={backup} />
             <Row icon="undo" tint="gold" title="กู้คืนจากไฟล์" onClick={() => fileRef.current.click()} />
           </Group>
-          <Group title="งานในสวน" footer="เปิด “ใช้ปุ๋ย/ยา” ในประเภทงาน เพื่อให้ฟอร์มเปิดช่องตัดสต็อกให้อัตโนมัติ">
-            <Row icon="edit" tint="leaf" title="ประเภทงาน" value={`${types.length} อย่าง`} onClick={() => setTypesOpen(true)} />
-          </Group>
-          {typesOpen && (
-            <Sheet title="ประเภทงาน" onClose={() => setTypesOpen(false)}>
-              <TypesEditor types={types} gardenId={gardenId} ui={ui} />
-            </Sheet>
-          )}
           {profileOpen && auth?.user && <ProfileSheet onClose={() => setProfileOpen(false)} />}
         </>
       )}
 
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f) }} />
     </section>
-  )
-}
-
-function TypesEditor({ types, gardenId, ui }) {
-  const moveType = async (i, dir) => {
-    const a = types[i]
-    const b = types[i + dir]
-    if (!b) return
-    await db.transaction('rw', db.activityTypes, async () => {
-      await update('activityTypes', a.id, { order: b.order })
-      await update('activityTypes', b.id, { order: a.order })
-    })
-  }
-  const addType = async () => {
-    const order = Math.max(...types.map((t) => t.order), 0) + 1
-    await insert('activityTypes', { gardenId, name: 'งานใหม่', icon: '📝', usesStock: false, order })
-  }
-  const removeType = async (t) => {
-    const used = await db.activities.where({ gardenId }).filter((a) => !a.deletedAt && a.typeId === t.id).count()
-    if (used) return ui.toast(`"${t.name}" มีงานบันทึกไว้ ${used} รายการ ลบไม่ได้`)
-    const ok = await ui.confirm({ title: `ลบประเภทงาน "${t.name}"?`, ok: 'ลบ', danger: true })
-    if (ok) await softDelete('activityTypes', t.id)
-  }
-
-  return (
-    <>
-      {types.map((t, i) => (
-        <div key={t.id} className="type-edit">
-          <select className="input icon-sel" value={t.icon} onChange={(e) => update('activityTypes', t.id, { icon: e.target.value })} aria-label="ไอคอน">
-            {[...new Set([t.icon, ...ICONS])].map((ic) => <option key={ic} value={ic}>{ic}</option>)}
-          </select>
-          <input className="input grow" defaultValue={t.name} aria-label="ชื่อประเภทงาน"
-            onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.name && update('activityTypes', t.id, { name: e.target.value.trim() })} />
-          <div className="type-row2">
-            <label className="toggle small">
-              <input type="checkbox" checked={!!t.usesStock} onChange={(e) => update('activityTypes', t.id, { usesStock: e.target.checked })} />ใช้ปุ๋ย/ยา
-            </label>
-            <div className="type-actions">
-              <button className="icon-btn" onClick={() => moveType(i, -1)} disabled={i === 0} aria-label="เลื่อนขึ้น">▲</button>
-              <button className="icon-btn" onClick={() => moveType(i, 1)} disabled={i === types.length - 1} aria-label="เลื่อนลง">▼</button>
-              <button className="icon-btn" onClick={() => removeType(t)} aria-label="ลบ"><Icon name="trash" size={18} /></button>
-            </div>
-          </div>
-        </div>
-      ))}
-      <button className="btn" onClick={addType}><Icon name="plus" size={18} />เพิ่มประเภทงาน</button>
-    </>
   )
 }

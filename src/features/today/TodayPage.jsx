@@ -3,10 +3,13 @@ import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db.js'
 import { useActivityTypes, useGarden, usePlots, useProducts } from '../../db/hooks.js'
+import { useGardenId } from '../../GardenContext.js'
 import { money, thaiDate, todayLocal } from '../../lib/format.js'
 import { fetchLatestAnnouncement } from '../../lib/community.js'
 import Icon from '../../components/Icon.jsx'
+import { useUi } from '../../components/ui.jsx'
 import ActivityRow from './ActivityRow.jsx'
+import TypesSheet from './TypesSheet.jsx'
 import WeatherCard from './WeatherCard.jsx'
 import { useSummaries } from './useSummaries.js'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -16,12 +19,15 @@ const weekday = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('th-TH',
 const TINT_CLS = ['ico-water', 'ico-leaf', 'ico-cream', 'ico-warm']
 
 export default function TodayPage() {
+  const gardenId = useGardenId()
   const types = useActivityTypes()
   const garden = useGarden()
   const summaries = useSummaries()
   const plots = usePlots()
   const products = useProducts()
   const auth = useAuth()
+  const ui = useUi()
+  const [typesOpen, setTypesOpen] = useState(false)
   const [hideGuestBar, setHideGuestBar] = useState(() => sessionStorage.getItem('hideGuestBar') === '1')
   const [announce, setAnnounce] = useState(null)
   const [dismissedAnnounceId, setDismissedAnnounceId] = useState(() => {
@@ -34,7 +40,16 @@ export default function TodayPage() {
     if (!auth?.cloudEnabled) return
     let alive = true
     fetchLatestAnnouncement().then((p) => { if (alive) setAnnounce(p) }).catch(() => {})
-    return () => { alive = false }
+    const openTypesEditor = async () => {
+    const ok = await ui.confirm({
+      title: 'แก้ไขปุ่มบันทึกงานด่วน?',
+      text: 'คุณกำลังจะเข้าสู่หน้าเพิ่ม ลบ เปลี่ยนชื่อ หรือเรียงลำดับประเภทงานในสวน ต้องการดำเนินการต่อหรือไม่?',
+      ok: 'เข้าสู่หน้าแก้ไข',
+    })
+    if (ok) setTypesOpen(true)
+  }
+
+  return () => { alive = false }
   }, [auth?.cloudEnabled])
 
   if (!types || !summaries) return <section className="page" />
@@ -47,6 +62,15 @@ export default function TodayPage() {
   const needBackup = hasData && !cloudProtected && lastBackup !== undefined && (!lastBackup || Date.now() - lastBackup > 7 * DAY)
   const showGuestBar = Boolean(auth?.cloudEnabled && !auth.loading && !auth.user && !hideGuestBar)
   const [big, small] = [types.slice(0, 4), types.slice(4)]
+
+  const openTypesEditor = async () => {
+    const ok = await ui.confirm({
+      title: 'แก้ไขปุ่มบันทึกงานด่วน?',
+      text: 'คุณกำลังจะเข้าสู่หน้าเพิ่ม ลบ เปลี่ยนชื่อ หรือเรียงลำดับประเภทงานในสวน ต้องการดำเนินการต่อหรือไม่?',
+      ok: 'เข้าสู่หน้าแก้ไข',
+    })
+    if (ok) setTypesOpen(true)
+  }
 
   return (
     <section className="page today-page">
@@ -100,7 +124,9 @@ export default function TodayPage() {
       <div className="card quick-card" data-tour="today-types">
         <div className="quick-head">
           <h2 className="sub-h">บันทึกงานด่วน</h2>
-          <span className="small muted">แตะเพื่อจดงาน</span>
+          <button type="button" className="quick-edit-btn" onClick={openTypesEditor}>
+            <Icon name="edit" size={14} />แก้ไข
+          </button>
         </div>
         <div className="type-grid big">
           {big.map((t, i) => (
@@ -181,6 +207,7 @@ export default function TodayPage() {
       {summaries.length > 0 && recent.length === 0 && (
         <Link to="/history" className="btn"><Icon name="history" size={18} />ประวัติงานทั้งหมด</Link>
       )}
+      {typesOpen && <TypesSheet types={types} gardenId={gardenId} onClose={() => setTypesOpen(false)} />}
     </section>
   )
 }
