@@ -2,19 +2,19 @@ import { DEFAULT_CENTER } from '../config.js'
 
 export const WEATHER_CACHE_TTL_MS = 3 * 60 * 60 * 1000 // แคชในเครื่อง 3 ชั่วโมง
 export const WEATHER_GPS_KEY = 'meephon:weatherGps:v1'
-const CACHE_PREFIX = 'meephon:weatherCache:v1:'
+const CACHE_PREFIX = 'meephon:weatherCache:v2:'
 const BANGKOK_TZ = 'Asia/Bangkok'
 
 const THAI_WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์']
 const THAI_WEEKDAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
-// ช่วงเวลาหน้างานสวนสำหรับวางแผนพ่นยาวันพรุ่งนี้
+// ช่วงเวลาหน้างานสวนสำหรับวางแผนพ่นยาวันพรุ่งนี้ (ระบุเวลาเต็มให้อ่านง่าย)
 export const TOMORROW_SLOTS = [
-  { id: 'morning', label: 'เช้า 06–09 น.', hours: [6, 7, 8] },
-  { id: 'late_morning', label: 'สาย 09–12 น.', hours: [9, 10, 11] },
-  { id: 'afternoon', label: 'บ่าย 12–16 น.', hours: [12, 13, 14, 15] },
-  { id: 'evening', label: 'เย็น 16–19 น.', hours: [16, 17, 18] },
+  { id: 'morning', label: 'เช้า 06:00–09:00', hours: [6, 7, 8] },
+  { id: 'late_morning', label: 'สาย 09:00–12:00', hours: [9, 10, 11] },
+  { id: 'afternoon', label: 'บ่าย 12:00–16:00', hours: [12, 13, 14, 15] },
+  { id: 'evening', label: 'เย็น 16:00–19:00', hours: [16, 17, 18] },
 ]
 
 export function wmoInfo(code) {
@@ -252,7 +252,7 @@ export function parseOpenMeteo(raw, nowDate = new Date()) {
     next6Hours.push({
       time: t,
       hourStr,
-      hourLabel: `${hourStr}น.`,
+      hourLabel: `${hourStr}:00`,
       temp: Math.round(Number(h.temperature_2m?.[i]) || 0),
       rainProb,
       rainMm,
