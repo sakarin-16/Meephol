@@ -1228,14 +1228,14 @@ div.set-row { cursor: default; }
   border-radius: 999px; padding: 3px 9px; border: 1px solid transparent; white-space: nowrap;
 }
 .spray-pill { border-radius: 8px; padding: 2px 7px; font-size: 11.5px; }
-.spray-badge.ok, .spray-pill.ok {
+.spray-badge.lvl-ok, .spray-pill.lvl-ok {
   background: var(--green-l); color: var(--green-d);
   border-color: color-mix(in srgb, var(--leaf) 40%, var(--line));
 }
-.spray-badge.warn, .spray-pill.warn {
+.spray-badge.lvl-warn, .spray-pill.lvl-warn {
   background: var(--gold-l); color: var(--gold-ink); border-color: var(--gold-line);
 }
-.spray-badge.no, .spray-pill.no {
+.spray-badge.lvl-no, .spray-pill.lvl-no {
   background: var(--red-l); color: var(--red);
   border-color: color-mix(in srgb, var(--red) 30%, var(--line));
 }
@@ -1268,15 +1268,17 @@ div.set-row { cursor: default; }
 .wh-time { font-size: 11.5px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 .wh-ico { font-size: 17px; line-height: 1.1; }
 .wh-temp { font-size: 13px; color: var(--ink); }
-.wh-rain { font-size: 11px; font-weight: 700; }
-.wh-rain.ok { color: var(--green-d); }
-.wh-rain.warn { color: var(--gold-ink); }
-.wh-rain.no { color: var(--red); }
-.wh-wind { font-size: 10.5px; color: var(--muted); }
-.spray-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 2px; }
-.spray-dot.ok { background: var(--leaf); }
-.spray-dot.warn { background: var(--gold); }
-.spray-dot.no { background: var(--red); }
+.wh-rain { font-size: 11px; font-weight: 700; color: var(--ink-2); }
+.wh-rain.lvl-ok { color: var(--green-d); }
+.wh-rain.lvl-warn { color: var(--gold-ink); }
+.wh-rain.lvl-no { color: var(--red); }
+.wh-wind { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.wh-wind.lvl-warn { color: var(--gold-ink); font-weight: 700; }
+.wh-wind.lvl-no { color: var(--red); font-weight: 700; }
+.spray-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 2px; flex: none; }
+.spray-dot.lvl-ok { background: var(--leaf); }
+.spray-dot.lvl-warn { background: var(--gold); }
+.spray-dot.lvl-no { background: var(--red); }
 
 .weather-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .weather-slot {

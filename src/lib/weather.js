@@ -3,7 +3,7 @@ import { DEFAULT_CENTER } from '../config.js'
 export const WEATHER_CACHE_TTL_MS = 3 * 60 * 60 * 1000 // แคชในเครื่อง 3 ชั่วโมง
 export const WEATHER_GPS_KEY = 'meephon:weatherGps:v1'
 const WEATHER_PLOT_PREFIX = 'meephon:weatherPlot:v1:'
-const CACHE_PREFIX = 'meephon:weatherCache:v2:'
+const CACHE_PREFIX = 'meephon:weatherCache:v3:'
 const BANGKOK_TZ = 'Asia/Bangkok'
 
 const THAI_WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์']
@@ -18,20 +18,25 @@ export const TOMORROW_SLOTS = [
   { id: 'evening', label: 'เย็น 16:00–19:00', hours: [16, 17, 18] },
 ]
 
-export function wmoInfo(code) {
+export function isNightHour(hour) {
+  const h = Number(hour)
+  return Number.isFinite(h) && (h < 6 || h >= 19)
+}
+
+export function wmoInfo(code, { isNight = false } = {}) {
   const c = Number(code)
-  if (c === 0) return { icon: '☀️', desc: 'ฟ้าโปร่ง' }
-  if (c === 1) return { icon: '🌤️', desc: 'แดดดี เมฆน้อย' }
-  if (c === 2) return { icon: '⛅', desc: 'มีเมฆบางส่วน' }
+  if (c === 0) return { icon: isNight ? '🌙' : '☀️', desc: 'ฟ้าโปร่ง' }
+  if (c === 1) return { icon: isNight ? '🌙' : '🌤️', desc: isNight ? 'ฟ้าโปร่ง เมฆน้อย' : 'แดดดี เมฆน้อย' }
+  if (c === 2) return { icon: isNight ? '☁️' : '⛅', desc: 'มีเมฆบางส่วน' }
   if (c === 3) return { icon: '☁️', desc: 'มีเมฆมาก' }
   if (c === 45 || c === 48) return { icon: '🌫️', desc: 'มีหมอก' }
-  if (c >= 51 && c <= 57) return { icon: '🌦️', desc: 'ฝนปรอย' }
-  if (c === 61 || c === 80) return { icon: '🌦️', desc: 'ฝนตกเล็กน้อย' }
+  if (c >= 51 && c <= 57) return { icon: isNight ? '🌧️' : '🌦️', desc: 'ฝนปรอย' }
+  if (c === 61 || c === 80) return { icon: isNight ? '🌧️' : '🌦️', desc: 'ฝนตกเล็กน้อย' }
   if (c === 63 || c === 81) return { icon: '🌧️', desc: 'ฝนตกปานกลาง' }
   if (c === 65 || c === 82) return { icon: '🌧️', desc: 'ฝนตกหนัก' }
   if (c === 66 || c === 67) return { icon: '🌧️', desc: 'ฝนเย็น' }
   if (c >= 95 && c <= 99) return { icon: '⛈️', desc: 'พายุฝนฟ้าคะนอง' }
-  return { icon: '⛅', desc: 'มีเมฆเป็นส่วนมาก' }
+  return { icon: isNight ? '☁️' : '⛅', desc: 'มีเมฆเป็นส่วนมาก' }
 }
 
 function isValidCoord(lat, lng) {
@@ -286,7 +291,7 @@ export function parseOpenMeteo(raw, nowDate = new Date()) {
     const rainMm = Math.round((Number(h.precipitation?.[i]) || 0) * 10) / 10
     const wind = Math.round(Number(h.wind_speed_10m?.[i]) || 0)
     const code = Number(h.weather_code?.[i]) || 0
-    const info = wmoInfo(code)
+    const info = wmoInfo(code, { isNight: isNightHour(Number(hourStr)) })
     next6Hours.push({
       time: t,
       hourStr,
@@ -383,7 +388,7 @@ export function parseOpenMeteo(raw, nowDate = new Date()) {
   })
 
   const curCode = Number(cur.weather_code) || 0
-  const curInfo = wmoInfo(curCode)
+  const curInfo = wmoInfo(curCode, { isNight: isNightHour(now.hour) })
   const tomorrowDaily = daily[1] || daily[0]
 
   return {

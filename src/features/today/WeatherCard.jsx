@@ -246,7 +246,7 @@ export default function WeatherCard({ plots, garden }) {
             ↻
           </button>
         </div>
-        <span className={`spray-badge ${badge.level}`}>
+        <span className={`spray-badge lvl-${badge.level}`}>
           {badge.level === 'ok' ? '✓ ' : badge.level === 'warn' ? '⚠ ' : '✕ '}
           {badge.text}
         </span>
@@ -291,16 +291,22 @@ export default function WeatherCard({ plots, garden }) {
       {tab === 'hourly' && (
         <div className="weather-panel">
           <div className="weather-hours">
-            {data.next6Hours.map((h) => (
-              <div key={h.time} className="weather-hour">
-                <span className="wh-time num">{h.hourLabel}</span>
-                <span className="wh-ico" aria-hidden="true">{h.icon}</span>
-                <b className="wh-temp num">{h.temp}°</b>
-                <span className={`wh-rain num ${h.spray.level}`}>💧{h.rainProb}%</span>
-                <span className="wh-wind num">💨{h.wind}</span>
-                <span className={`spray-dot ${h.spray.level}`} aria-label={h.spray.tag} title={h.spray.tag} />
-              </div>
-            ))}
+            {data.next6Hours.map((h) => {
+              const rainLvl = (h.rainProb >= 55 || h.rainMm >= 1.5)
+                ? 'lvl-no'
+                : (h.rainProb >= 30 || h.rainMm >= 0.3 ? 'lvl-warn' : 'lvl-ok')
+              const windLvl = h.wind >= 18 ? 'lvl-no' : (h.wind >= 12 ? 'lvl-warn' : '')
+              return (
+                <div key={h.time} className="weather-hour">
+                  <span className="wh-time num">{h.hourLabel}</span>
+                  <span className="wh-ico" aria-hidden="true">{h.icon}</span>
+                  <b className="wh-temp num">{h.temp}°</b>
+                  <span className={`wh-rain num ${rainLvl}`}>💧{h.rainProb}%</span>
+                  <span className={`wh-wind num ${windLvl}`}>💨{h.wind}</span>
+                  <span className={`spray-dot lvl-${h.spray.level}`} aria-label={h.spray.tag} title={h.spray.tag} />
+                </div>
+              )
+            })}
           </div>
           <div className="weather-foot">
             <span>🟢 เหมาะพ่นยา · 🟡 ระวังฝนหรือลม · 🔴 เลี่ยงพ่น</span>
@@ -321,7 +327,7 @@ export default function WeatherCard({ plots, garden }) {
                 <div className="ws-meta num">
                   {s.temp}° · ฝน {s.rainProb}% · ลม {s.wind} กม./ชม.
                 </div>
-                <span className={`spray-pill ${s.spray.level}`}>{s.spray.tag}</span>
+                <span className={`spray-pill lvl-${s.spray.level}`}>{s.spray.tag}</span>
               </div>
             ))}
           </div>
@@ -341,7 +347,7 @@ export default function WeatherCard({ plots, garden }) {
                 <span className="wd-ico" aria-hidden="true">{d.icon}</span>
                 <span className="wd-stat num">💧{d.rainProb}% · 💨{d.windMax}</span>
                 <b className="wd-temp num">{d.tempMin}°/{d.tempMax}°</b>
-                <span className={`spray-pill ${d.spray.level}`}>{d.dayTag}</span>
+                <span className={`spray-pill lvl-${d.spray.level}`}>{d.dayTag}</span>
               </div>
             ))}
           </div>

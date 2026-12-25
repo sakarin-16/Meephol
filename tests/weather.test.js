@@ -185,8 +185,10 @@ describe('evaluateSpray & wmoInfo', () => {
     })
   })
 
-  it('maps WMO codes to Thai labels and icons', () => {
+  it('maps WMO codes to Thai labels and icons (day and night)', () => {
     expect(wmoInfo(0)).toEqual({ icon: '☀️', desc: 'ฟ้าโปร่ง' })
+    expect(wmoInfo(0, { isNight: true })).toEqual({ icon: '🌙', desc: 'ฟ้าโปร่ง' })
+    expect(wmoInfo(1, { isNight: true })).toEqual({ icon: '🌙', desc: 'ฟ้าโปร่ง เมฆน้อย' })
     expect(wmoInfo(95)).toEqual({ icon: '⛈️', desc: 'พายุฝนฟ้าคะนอง' })
   })
 })
