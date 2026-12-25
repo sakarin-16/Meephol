@@ -50,19 +50,23 @@ export function validateBackup(obj) {
 }
 
 // แทนที่ข้อมูลทั้งหมด: ตรวจไฟล์ก่อน แล้วล้าง+ใส่ใหม่ใน transaction เดียว (พังกลางทาง = ย้อนกลับทั้งหมด)
-export async function importAll(obj) {
+export async function importAll(obj, { bumpUpdatedAt = false } = {}) {
   const v = validateBackup(obj)
   if (!v.ok) throw new Error(v.error)
+  const now = Date.now()
+  const stampRow = (r) => (bumpUpdatedAt ? { ...r, updatedAt: now } : r)
   const prepared = {}
   for (const t of db.tables) {
     const rows = obj.tables[t.name] || []
     if (t.name === 'photos') {
-      prepared[t.name] = rows.map((r) => ({ ...r, blob: r.blob ? dataUrlToBlob(r.blob) : null }))
+      prepared[t.name] = rows.map((r) => stampRow({ ...r, blob: r.blob ? dataUrlToBlob(r.blob) : null }))
     } else if (t.name === 'settings') {
       // กรอง lastUserId / lastSyncAt ออกเสมอ (รองรับไฟล์สำรองที่สร้างจากรุ่นเก่าด้วย)
-      prepared[t.name] = rows.filter((r) => !DEVICE_ONLY_SETTINGS.has(r.key))
-    } else {
       prepared[t.name] = rows
+        .filter((r) => !DEVICE_ONLY_SETTINGS.has(r.key))
+        .map((r) => (bumpUpdatedAt ? { ...r, updatedAt: now } : r))
+    } else {
+      prepared[t.name] = rows.map(stampRow)
     }
   }
   await db.transaction('rw', db.tables, async () => {

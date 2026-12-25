@@ -11,7 +11,7 @@ import { trackEvent } from '../../lib/analytics.js'
 import { makeBillPdf, makeBillPng } from '../weigh/billPdf.js'
 
 function safeSlug(s) {
-  return String(s || 'report').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'report'
+  return String(s || 'report').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'report'
 }
 
 export default function ReportExportSheet({
@@ -55,9 +55,10 @@ export default function ReportExportSheet({
     setBusy(true)
     try {
       const blob = await makeBillPng(cardRef.current)
+      if (!blob) throw new Error('empty')
       const file = new File([blob], `${slug}.png`, { type: 'image/png' })
       const r = await shareOrDownload(file, undefined, `รายงานต้นทุน ${rangeLabel}`)
-      trackEvent('report_exported', { format: 'png' })
+      if (r !== 'cancelled') trackEvent('report_exported', { format: 'png' })
       if (r === 'downloaded') {
         ui.toast(isIOS() ? 'ดาวน์โหลดรูปสรุปรายงานแล้ว' : 'บันทึกรูปสรุปรายงานแล้ว')
       }
@@ -73,9 +74,10 @@ export default function ReportExportSheet({
     setBusy(true)
     try {
       const blob = await makeBillPdf(cardRef.current)
+      if (!blob) throw new Error('empty')
       const file = new File([blob], `${slug}.pdf`, { type: 'application/pdf' })
       const r = await shareOrDownload(file, undefined, `รายงานต้นทุน ${rangeLabel}`)
-      trackEvent('report_exported', { format: 'pdf' })
+      if (r !== 'cancelled') trackEvent('report_exported', { format: 'pdf' })
       if (r === 'downloaded') ui.toast('ดาวน์โหลดไฟล์ PDF แล้ว')
     } catch {
       ui.toast('สร้างไฟล์ PDF ไม่สำเร็จ ลองอีกครั้ง')

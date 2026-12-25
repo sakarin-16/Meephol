@@ -42,16 +42,28 @@ describe('chooseSyncStrategy', () => {
       remoteGardens: [{ id: 'cloud-1', deletedAt: null }],
       localUserItemCount: 0,
     })
-    expect(res).toEqual({ mode: 'adopt-remote', targetGardenId: 'cloud-1' })
+    expect(res).toEqual({ mode: 'adopt-remote', targetGardenId: 'cloud-1', consolidateFromGardenId: null })
   })
 
-  it('merges instead of discarding when guest already created local records', () => {
+  it('consolidates guest records into remote garden instead of hiding them in a 2nd garden', () => {
     const res = chooseSyncStrategy({
       localGardens: [{ id: 'local-real', deletedAt: null }],
       remoteGardens: [{ id: 'cloud-1', deletedAt: null }],
       localUserItemCount: 3,
     })
-    expect(res).toEqual({ mode: 'merge', targetGardenId: 'cloud-1' })
+    expect(res).toEqual({ mode: 'merge', targetGardenId: 'cloud-1', consolidateFromGardenId: 'local-real' })
+  })
+
+  it('picks earliest createdAt remote garden deterministically regardless of UUID order', () => {
+    const res = chooseSyncStrategy({
+      localGardens: [{ id: 'local-empty', deletedAt: null }],
+      remoteGardens: [
+        { id: 'aaaa-newer', createdAt: 2000, deletedAt: null },
+        { id: 'zzzz-oldest', createdAt: 1000, deletedAt: null },
+      ],
+      localUserItemCount: 0,
+    })
+    expect(res.targetGardenId).toBe('zzzz-oldest')
   })
 
   it('merges when cloud has no gardens yet (first signup from guest)', () => {
@@ -60,7 +72,7 @@ describe('chooseSyncStrategy', () => {
       remoteGardens: [],
       localUserItemCount: 2,
     })
-    expect(res).toEqual({ mode: 'merge', targetGardenId: 'guest-1' })
+    expect(res).toEqual({ mode: 'merge', targetGardenId: 'guest-1', consolidateFromGardenId: null })
   })
 
   it('merges when local and remote share the same garden id', () => {
@@ -69,6 +81,6 @@ describe('chooseSyncStrategy', () => {
       remoteGardens: [{ id: 'same-1', deletedAt: null }],
       localUserItemCount: 0,
     })
-    expect(res).toEqual({ mode: 'merge', targetGardenId: 'same-1' })
+    expect(res).toEqual({ mode: 'merge', targetGardenId: 'same-1', consolidateFromGardenId: null })
   })
 })

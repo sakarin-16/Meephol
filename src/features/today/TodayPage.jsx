@@ -28,7 +28,9 @@ export default function TodayPage() {
   const auth = useAuth()
   const ui = useUi()
   const [typesOpen, setTypesOpen] = useState(false)
-  const [hideGuestBar, setHideGuestBar] = useState(() => sessionStorage.getItem('hideGuestBar') === '1')
+  const [hideGuestBar, setHideGuestBar] = useState(() => {
+    try { return sessionStorage.getItem('hideGuestBar') === '1' } catch { return false }
+  })
   const [announce, setAnnounce] = useState(null)
   const [dismissedAnnounceId, setDismissedAnnounceId] = useState(() => {
     try { return localStorage.getItem('dismissedAnnounceId') || '' } catch { return '' }
@@ -163,7 +165,7 @@ export default function TodayPage() {
             <span className="small muted">สมัครฟรีด้วย Google หรืออีเมลเพื่อสำรองขึ้นคลาวด์และใช้ข้ามเครื่อง</span>
           </div>
           <button type="button" className="btn btn-primary guest-cta" onClick={auth.openAuth}>สมัครฟรี</button>
-          <button type="button" className="guest-x" aria-label="ซ่อนแถบนี้" onClick={() => { sessionStorage.setItem('hideGuestBar', '1'); setHideGuestBar(true) }}>×</button>
+          <button type="button" className="guest-x" aria-label="ซ่อนแถบนี้" onClick={() => { try { sessionStorage.setItem('hideGuestBar', '1') } catch { /* ignore */ } setHideGuestBar(true) }}>×</button>
         </div>
       )}
 

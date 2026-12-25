@@ -86,6 +86,15 @@ describe('reverseGeocodeArea', () => {
         state: 'จังหวัดระยอง',
       },
     })).toBe('อ.เขาชะเมา จ.ระยอง')
+
+    // ตำบลและอำเภอที่ชื่อเดียวกัน ต้องคงไว้ทั้ง ต. และ อ.
+    expect(formatThaiAreaName({
+      address: {
+        suburb: 'ตำบลท่าใหม่',
+        county: 'อำเภอท่าใหม่',
+        state: 'จังหวัดจันทบุรี',
+      },
+    })).toBe('ต.ท่าใหม่ อ.ท่าใหม่ จ.จันทบุรี')
   })
 
   it('caches resolved area name in storage to avoid repeat requests', async () => {

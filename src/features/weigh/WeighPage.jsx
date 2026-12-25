@@ -38,6 +38,7 @@ export default function WeighPage() {
   sRef.current = s
   const displayRef = useRef(display)
   displayRef.current = display
+  const addingRef = useRef(false)
 
   const live = useLiveHost(s, display, lastAdded)
 
@@ -45,15 +46,23 @@ export default function WeighPage() {
 
   const add = useCallback(async () => {
     const cur = sRef.current
-    if (!cur) return
+    if (!cur || addingRef.current) return
     const scale = toNum(displayRef.current)
     const net = netWeight(scale, cur.tareKg)
     if (!canAdd(net)) return
-    const gName = cur.grades.find((g) => g.id === cur.currentGradeId)?.name || 'เกรด A'
-    await addBasket(cur, scale)
-    setLastAdded({ id: uuid(), netKg: net, gradeName: gName, at: Date.now() })
+    addingRef.current = true
+    const gName = (cur.grades.find((g) => g.id === cur.currentGradeId) || cur.grades[0])?.name || 'เกรด A'
+    displayRef.current = '0'
     setDisplay('0')
-    if (voice) speak(`${num(net)} กิโล`)
+    try {
+      const added = await addBasket(cur.id, scale)
+      if (added) {
+        setLastAdded({ id: uuid(), netKg: net, gradeName: gName, at: Date.now() })
+        if (voice) speak(`${num(net)} กิโล`)
+      }
+    } finally {
+      addingRef.current = false
+    }
   }, [voice])
 
   // คีย์บอร์ดจริง: ตัวเลข จุด ลบ และ Enter

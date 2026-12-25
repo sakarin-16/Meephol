@@ -53,7 +53,9 @@ export function AuthProvider({ children, onGardenSwitch }) {
     setSyncing(true)
     setSyncError(null)
     try {
-      const res = await syncWithCloud(u)
+      const res = await syncWithCloud(u, {
+        onGardenSwitch: (id) => { if (!signingOutRef.current) switchRef.current?.(id) },
+      })
       if (res?.cancelled || signingOutRef.current) return res
       if (res?.switchedGardenId) switchRef.current?.(res.switchedGardenId)
       return res
@@ -103,8 +105,13 @@ export function AuthProvider({ children, onGardenSwitch }) {
         setProfile(null)
         return
       }
-      checkIsAdmin(u.id).then((ok) => mounted && setIsAdmin(ok))
-      loadProfile(u).then((p) => mounted && setProfile(p))
+      const uid = u.id
+      checkIsAdmin(uid)
+        .then((ok) => { if (mounted && userRef.current?.id === uid) setIsAdmin(ok) })
+        .catch(() => {})
+      loadProfile(u)
+        .then((p) => { if (mounted && userRef.current?.id === uid) setProfile(p) })
+        .catch(() => {})
     }
     supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) return
@@ -229,34 +236,45 @@ export function AuthProvider({ children, onGardenSwitch }) {
     setProfile({ display_name: cleanName, avatar_url: cleanAvatar })
   }
 
-  const signOut = async () => {
-    if (!supabase || signingOutRef.current) return
+  const signOut = async ({ force = false } = {}) => {
+    if (!supabase || signingOutRef.current) return { ok: false, skipped: true }
     signingOutRef.current = true
     setSigningOut(true)
     clearTimeout(writeTimerRef.current)
     writeTimerRef.current = null
     const closingUser = userRef.current
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false
     try {
-      // ซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนออกจากระบบ (ถ้าออนไลน์) เพื่อไม่ให้ข้อมูลหาย
-      if (closingUser && navigator.onLine !== false) {
+      // ซิงก์ข้อมูลล่าสุดขึ้นคลาวด์ก่อนออกจากระบบ (ถ้าออนไลน์และไม่ได้บังคับออก) เพื่อไม่ให้ข้อมูลหาย
+      if (closingUser && !offline && !force) {
         setSyncing(true)
         try {
-          await syncWithCloud(closingUser)
-        } catch {
-          // ดำเนินการออกจากระบบต่อแม้ซิงก์มีปัญหา
+          const needFresh = syncingRef.current || pendingResyncRef.current
+          pendingResyncRef.current = false
+          const res = await syncWithCloud(closingUser, { waitForFresh: needFresh })
+          if (res?.error) throw res.error
+        } catch (e) {
+          setSyncError(e?.message || 'ซิงก์ก่อนออกจากระบบไม่สำเร็จ')
+          return { ok: false, syncFailed: true, error: e }
         } finally {
           setSyncing(false)
         }
       }
       // ตัดขาด sync ที่อาจค้างอยู่ทันที เพื่อกันไม่ให้เขียนข้อมูลเก่ากลับลงเครื่องหลังล้างข้อมูล
       userRef.current = null
+      pendingResyncRef.current = false
       clearTimeout(writeTimerRef.current)
       writeTimerRef.current = null
       invalidateSync()
       try {
-        await supabase.auth.signOut()
+        if (offline) {
+          await supabase.auth.signOut({ scope: 'local' })
+        } else {
+          const { error } = await supabase.auth.signOut()
+          if (error) await supabase.auth.signOut({ scope: 'local' })
+        }
       } catch {
-        // ดำเนินการล้างข้อมูลบนเครื่องต่อแม้คำขอออกจากระบบฝั่งเครือข่ายมีปัญหา
+        try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* ignore */ }
       }
       setUser(null)
       setProfile(null)
@@ -267,6 +285,7 @@ export function AuthProvider({ children, onGardenSwitch }) {
       resetAnalytics()
       const freshGardenId = await resetLocalDataForGuest()
       switchRef.current?.(freshGardenId)
+      return { ok: true }
     } finally {
       signingOutRef.current = false
       setSigningOut(false)
@@ -288,9 +307,10 @@ export function AuthProvider({ children, onGardenSwitch }) {
       if (error) throw new Error(error.message || 'ลบบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
       userRef.current = null
       try {
-        await supabase.auth.signOut()
+        const { error: outErr } = await supabase.auth.signOut()
+        if (outErr) await supabase.auth.signOut({ scope: 'local' })
       } catch {
-        // บัญชีถูกลบฝั่งเซิร์ฟเวอร์แล้ว เดินหน้าล้างสถานะในเครื่องต่อ
+        try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* ignore */ }
       }
       setUser(null)
       setProfile(null)

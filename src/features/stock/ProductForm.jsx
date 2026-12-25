@@ -25,6 +25,7 @@ export default function ProductForm({ initial, defaultCategory, products = [], o
   const [addingCat, setAddingCat] = useState(false)
   const [customCat, setCustomCat] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   // สินค้าเก่าที่ใช้หน่วยอื่น (เช่น กระสอบ) ยังเลือกหน่วยเดิมไว้ได้
   const oldUnit = initial?.unit && !UNITS.includes(initial.unit) ? initial.unit : null
@@ -56,24 +57,40 @@ export default function ProductForm({ initial, defaultCategory, products = [], o
   }
 
   const save = async () => {
+    if (saving || photoBusy) return
     if (!f.name.trim()) return setErr('ใส่ชื่อสินค้าก่อน')
-    let finalCategory = f.category
-    if (addingCat && customCat.trim()) {
-      finalCategory = customCat.trim()
-      const nextSaved = [...new Set([...(savedCats || []), finalCategory])]
-      await setSetting('productCategories', nextSaved)
+    const lowStr = String(f.lowAt ?? '').trim()
+    let lowVal = null
+    if (lowStr !== '') {
+      const n = Number(lowStr)
+      if (!Number.isFinite(n) || n < 0) return setErr('กรุณาใส่จำนวนเตือนของใกล้หมดให้ถูกต้อง (ไม่ติดลบ)')
+      lowVal = n
     }
-    const keepOld = oldUnit && f.unit === oldUnit
-    onSave({
-      name: f.name.trim(),
-      category: finalCategory || 'อื่น ๆ',
-      unit: f.unit,
-      subUnit: keepOld ? initial.subUnit ?? null : null,
-      subPerBase: keepOld ? initial.subPerBase ?? null : null,
-      lowAt: f.lowAt === '' ? null : toNum(f.lowAt),
-      note: f.note,
-      photo: f.photo || null,
-    })
+    setErr('')
+    setSaving(true)
+    try {
+      let finalCategory = f.category
+      if (addingCat && customCat.trim()) {
+        finalCategory = customCat.trim()
+        const nextSaved = [...new Set([...(savedCats || []), finalCategory])]
+        await setSetting('productCategories', nextSaved)
+      }
+      const keepOld = oldUnit && f.unit === oldUnit
+      await onSave({
+        name: f.name.trim(),
+        category: finalCategory || 'อื่น ๆ',
+        unit: f.unit,
+        subUnit: keepOld ? initial.subUnit ?? null : null,
+        subPerBase: keepOld ? initial.subPerBase ?? null : null,
+        lowAt: lowVal,
+        note: f.note,
+        photo: f.photo || null,
+      })
+    } catch (e) {
+      setErr(e?.message || 'บันทึกสินค้าไม่สำเร็จ กรุณาลองใหม่')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -82,8 +99,8 @@ export default function ProductForm({ initial, defaultCategory, products = [], o
       onClose={onClose}
       footer={
         <>
-          {onDelete && <button className="btn btn-danger" onClick={onDelete}>ลบ</button>}
-          <button className="btn btn-primary grow btn-lg" onClick={save} disabled={photoBusy}>บันทึก</button>
+          {onDelete && <button className="btn btn-danger" disabled={saving} onClick={onDelete}>ลบ</button>}
+          <button className="btn btn-primary grow btn-lg" onClick={save} disabled={photoBusy || saving}>{saving ? 'กำลังบันทึก...' : 'บันทึก'}</button>
         </>
       }
     >

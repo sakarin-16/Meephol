@@ -2,17 +2,36 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
 
+const sheetStack = []
+let savedBodyOverflow = null
+
 export default function Sheet({ title, onClose, children, footer, wide }) {
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    const token = Symbol('sheet')
+    sheetStack.push(token)
+    if (sheetStack.length === 1) {
+      savedBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape' && sheetStack[sheetStack.length - 1] === token) {
+        onCloseRef.current?.()
+      }
+    }
     window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
+      const idx = sheetStack.lastIndexOf(token)
+      if (idx >= 0) sheetStack.splice(idx, 1)
+      if (sheetStack.length === 0 && savedBodyOverflow !== null) {
+        document.body.style.overflow = savedBodyOverflow
+        savedBodyOverflow = null
+      }
     }
-  }, [onClose])
+  }, [])
   // ลากแถบหัวลงเพื่อปิด (มือถือ/แท็บเล็ต จอคอมเป็นกล่องกลางจอ ไม่ต้องลาก)
   const sheet = useRef(null)
   const drag = useRef(null)

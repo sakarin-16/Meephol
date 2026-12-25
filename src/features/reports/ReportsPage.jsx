@@ -112,7 +112,7 @@ export default function ReportsPage() {
   const reportCats = ['ปุ๋ย', 'ยาและสารเคมี', ...extraCats, 'อื่น ๆ', 'ค่าใช้จ่ายอื่น']
   const breakdown = categoryBreakdown(rows, reportCats)
   const maxRow = Math.max(...rows.map((r) => r.total), 0)
-  const years = Array.from({ length: 6 }, (_, i) => Number(today.slice(0, 4)) - i)
+  const years = [...new Set([year, ...Array.from({ length: 6 }, (_, i) => Number(today.slice(0, 4)) - i)])].sort((a, b) => b - a)
   const rangeLabel = mode === 'month' ? `${MONTHS_TH_FULL[month - 1]} ${year + 543}` : mode === 'year' ? `ปี ${year + 543}` : `${thaiDate(range.from)} – ${thaiDate(range.to)}`
   const deltaText = formatDeltaText(delta, prevRange?.label)
   const activeMonthIdx = mode === 'month' && year === chartYear ? month - 1 : null
@@ -151,8 +151,17 @@ export default function ReportsPage() {
         </div>
       ) : (
         <div className="grid-2">
-          <DateField label="ตั้งแต่" value={custom.from} onChange={(v) => setCustom((c) => ({ ...c, from: v }))} />
-          <DateField label="ถึง" value={custom.to} onChange={(v) => setCustom((c) => ({ ...c, to: v }))} />
+          <DateField
+            label="ตั้งแต่"
+            value={custom.from}
+            onChange={(v) => setCustom((c) => ({ from: v, to: v > c.to ? v : c.to }))}
+          />
+          <DateField
+            label="ถึง"
+            value={custom.to}
+            min={custom.from}
+            onChange={(v) => setCustom((c) => ({ from: v < c.from ? v : c.from, to: v }))}
+          />
         </div>
       )}
 

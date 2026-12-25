@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import Sheet from '../../components/Sheet.jsx'
 import { EmptyState, useUi } from '../../components/ui.jsx'
@@ -17,8 +17,10 @@ export default function PostsPage() {
   const [composerOpen, setComposerOpen] = useState(false)
   const [activePost, setActivePost] = useState(null)
   const [zoomPhoto, setZoomPhoto] = useState(null)
+  const loadSeqRef = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current
     if (!auth?.cloudEnabled) {
       setPosts([])
       return
@@ -26,8 +28,10 @@ export default function PostsPage() {
     setErr('')
     try {
       const list = await fetchPosts({ category: filter, userId: auth?.user?.id || null })
+      if (seq !== loadSeqRef.current) return
       setPosts(list)
     } catch {
+      if (seq !== loadSeqRef.current) return
       setErr('โหลดโพสต์ไม่ได้ กรุณาเช็กสัญญาณอินเทอร์เน็ตแล้วลองใหม่')
       setPosts((prev) => prev || [])
     }
@@ -213,7 +217,11 @@ export default function PostsPage() {
       {composerOpen && (
         <PostComposerSheet
           onClose={() => setComposerOpen(false)}
-          onCreated={() => { trackEvent('community_post_created'); setFilter('ทั้งหมด'); load() }}
+          onCreated={() => {
+            trackEvent('community_post_created')
+            if (filter === 'ทั้งหมด') load()
+            else setFilter('ทั้งหมด')
+          }}
         />
       )}
 

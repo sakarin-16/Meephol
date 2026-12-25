@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   formatShortCoords,
@@ -28,6 +28,16 @@ export default function WeatherCard({ plots, garden }) {
   const [selectedPlotId, setSelectedPlotId] = useState(() => readSelectedWeatherPlot(gardenKey))
   const [tab, setTab] = useState('hourly')
   const [locating, setLocating] = useState(false)
+  const reqIdRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      reqIdRef.current += 1
+    }
+  }, [])
 
   useEffect(() => {
     setSelectedPlotId(readSelectedWeatherPlot(gardenKey))
@@ -56,12 +66,17 @@ export default function WeatherCard({ plots, garden }) {
     if (!latKey || !lngKey) return
     const lat = Number(latKey)
     const lng = Number(lngKey)
+    const reqId = ++reqIdRef.current
     setState((prev) => ({ ...prev, loading: true, error: '' }))
     try {
       const res = await loadWeatherForCoords(lat, lng, { force })
+      if (!mountedRef.current || reqId !== reqIdRef.current) return
       setState({ data: res.data, loading: false, stale: res.stale, error: '' })
-      if (force && !res.stale) ui.toast('อัปเดตพยากรณ์อากาศแล้ว')
+      if (force) {
+        ui.toast(res.stale ? 'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลล่าสุดที่เก็บไว้' : 'อัปเดตพยากรณ์อากาศแล้ว')
+      }
     } catch (e) {
+      if (!mountedRef.current || reqId !== reqIdRef.current) return
       setState((prev) => ({
         ...prev,
         loading: false,
@@ -73,7 +88,7 @@ export default function WeatherCard({ plots, garden }) {
 
   useEffect(() => {
     if (!latKey || !lngKey) return
-    let alive = true
+    const reqId = ++reqIdRef.current
     const lat = Number(latKey)
     const lng = Number(lngKey)
 
@@ -81,10 +96,12 @@ export default function WeatherCard({ plots, garden }) {
     setState({ data: cached, loading: !cached, stale: false, error: '' })
     loadWeatherForCoords(lat, lng)
       .then((res) => {
-        if (alive) setState({ data: res.data, loading: false, stale: res.stale, error: '' })
+        if (mountedRef.current && reqId === reqIdRef.current) {
+          setState({ data: res.data, loading: false, stale: res.stale, error: '' })
+        }
       })
       .catch((e) => {
-        if (!alive) return
+        if (!mountedRef.current || reqId !== reqIdRef.current) return
         setState((prev) => ({
           ...prev,
           loading: false,
@@ -96,11 +113,11 @@ export default function WeatherCard({ plots, garden }) {
     setAreaName(cachedArea)
     reverseGeocodeArea(lat, lng)
       .then((name) => {
-        if (alive && name) setAreaName(name)
+        if (mountedRef.current && reqId === reqIdRef.current && name) setAreaName(name)
       })
       .catch(() => {})
 
-    return () => { alive = false }
+    return () => { reqIdRef.current += 1 }
   }, [latKey, lngKey])
 
   const pickPlot = (id) => {
@@ -117,6 +134,7 @@ export default function WeatherCard({ plots, garden }) {
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!mountedRef.current) return
         const lat = pos.coords.latitude
         const lng = pos.coords.longitude
         writeSavedGps(lat, lng, 'ตำแหน่งปัจจุบัน')
@@ -124,9 +142,12 @@ export default function WeatherCard({ plots, garden }) {
         setLocating(false)
         trackEvent('weather_gps_set')
       },
-      () => {
+      (err) => {
+        if (!mountedRef.current) return
         setLocating(false)
-        ui.toast('ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง ลองวาดแปลงแทนได้เลย')
+        if (err?.code === 1) ui.toast('ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง ลองวาดแปลงแทนได้เลย')
+        else if (err?.code === 3) ui.toast('หาตำแหน่ง GPS นานเกินไป ลองกดใหม่อีกครั้งหรือวาดแปลงแทน')
+        else ui.toast('ไม่สามารถดึงพิกัด GPS ได้ในขณะนี้ ลองวาดแปลงแทนได้เลย')
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     )
@@ -292,9 +313,12 @@ export default function WeatherCard({ plots, garden }) {
         <div className="weather-panel">
           <div className="weather-hours">
             {data.next6Hours.map((h) => {
-              const rainLvl = (h.rainProb >= 55 || h.rainMm >= 1.5)
+              const c = Number(h.code) || 0
+              const rainHeavyCode = (c >= 61 && c <= 67) || (c >= 80 && c <= 82) || c >= 95
+              const drizzleCode = c >= 51 && c <= 57
+              const rainLvl = (h.rainProb >= 55 || h.rainMm >= 1.5 || rainHeavyCode)
                 ? 'lvl-no'
-                : (h.rainProb >= 30 || h.rainMm >= 0.3 ? 'lvl-warn' : 'lvl-ok')
+                : (h.rainProb >= 30 || h.rainMm >= 0.3 || drizzleCode ? 'lvl-warn' : 'lvl-ok')
               const windLvl = h.wind >= 18 ? 'lvl-no' : (h.wind >= 12 ? 'lvl-warn' : '')
               return (
                 <div key={h.time} className="weather-hour">

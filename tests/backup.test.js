@@ -75,4 +75,11 @@ test('exportAll and importAll strip device-bound auth keys so restore is never w
   expect(await db.settings.get('lastSyncAt')).toBeUndefined()
   expect((await db.settings.get('theme')).value).toBe('dark')
   expect((await db.settings.get('activeGardenId')).value).toBe(g)
+
+  // ทดสอบ bumpUpdatedAt สำหรับการกู้คืนตอนล็อกอิน (ป้องกันคลาวด์เขียนทับกลับ)
+  const oldBackup = structuredClone(exported)
+  oldBackup.tables.gardens[0].updatedAt = 1000
+  const before = Date.now()
+  await importAll(oldBackup, { bumpUpdatedAt: true })
+  expect((await db.gardens.get(g)).updatedAt).toBeGreaterThanOrEqual(before)
 })

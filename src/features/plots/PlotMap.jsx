@@ -15,6 +15,15 @@ const PIN_ICON = L.divIcon({
 
 const toPairs = (lls) => lls.map((ll) => [ll.lat, ll.lng])
 
+const DRAW_OPTS = {
+  tooltips: false,
+  snappable: true,
+  allowSelfIntersection: false,
+  templineStyle: { color: '#F4D03F', weight: 3 },
+  hintlineStyle: { color: '#F4D03F', dashArray: [6, 6] },
+  pathOptions: { color: '#F4D03F', fillOpacity: 0.3 },
+}
+
 // แผนที่ดาวเทียม + วาด/แก้รูปแปลงด้วย Geoman
 // mode: 'view' | 'draw' | 'edit'
 export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, onSelect, onDrawn, onDrawProgress, onView, onLocateError }) {
@@ -67,9 +76,19 @@ export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, on
       }, 700)
     })
     m.on('pm:drawstart', ({ workingLayer }) => {
-      workingLayer.on('pm:vertexadded', () => {
+      const updateProgress = () => {
         const pts = toPairs(workingLayer.getLatLngs())
         cb.current.onDrawProgress?.(pts.length, polygonAreaSqm(pts))
+      }
+      workingLayer.on('pm:vertexadded', updateProgress)
+      workingLayer.on('pm:vertexremoved', () => {
+        const d = m.pm.Draw.Polygon
+        if (d && !d.enabled()) {
+          m.pm.enableDraw('Polygon', DRAW_OPTS)
+          cb.current.onDrawProgress?.(0, 0)
+        } else {
+          updateProgress()
+        }
       })
     })
     m.on('pm:create', (e) => {
@@ -117,7 +136,9 @@ export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, on
         fillColor: p.color,
         fillOpacity: sel ? 0.45 : 0.35,
       })
-      poly.bindTooltip(p.name, { permanent: true, direction: 'center', className: 'plot-label' })
+      const lbl = document.createElement('span')
+      lbl.textContent = p.name || ''
+      poly.bindTooltip(lbl, { permanent: true, direction: 'center', className: 'plot-label' })
       poly.on('click', (e) => {
         L.DomEvent.stopPropagation(e)
         cb.current.onSelect?.(p.id)
@@ -131,14 +152,7 @@ export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, on
   useEffect(() => {
     const m = map.current
     if (mode === 'draw') {
-      m.pm.enableDraw('Polygon', {
-        tooltips: false,
-        snappable: true,
-        allowSelfIntersection: false,
-        templineStyle: { color: '#F4D03F', weight: 3 },
-        hintlineStyle: { color: '#F4D03F', dashArray: [6, 6] },
-        pathOptions: { color: '#F4D03F', fillOpacity: 0.3 },
-      })
+      m.pm.enableDraw('Polygon', DRAW_OPTS)
       cb.current.onDrawProgress?.(0, 0)
     } else {
       m.pm.disableDraw()
@@ -150,8 +164,14 @@ export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, on
     if (mode !== 'edit' || !selectedId) return
     const layer = layers.current.get(selectedId)
     if (!layer) return
-    layer.pm.enable({ allowSelfIntersection: false, snappable: true })
-    return () => layer.pm?.disable()
+    const saved = plotsRef.current?.find((p) => p.id === selectedId)?.latlngs
+    layer.pm.enable({ allowSelfIntersection: false, snappable: true, removeLayerBelowMinVertexCount: false })
+    return () => {
+      layer.pm?.disable()
+      // คืนพิกัดเดิมหากผู้ใช้กดยกเลิก (ถ้าบันทึกจริง plots/key จะอัปเดตและวาดใหม่ทับอยู่แล้ว)
+      const latest = plotsRef.current?.find((p) => p.id === selectedId)?.latlngs || saved
+      if (latest?.length >= 3) layer.setLatLngs(latest)
+    }
   }, [mode, selectedId, key])
 
   useImperativeHandle(ref, () => ({
@@ -172,6 +192,11 @@ export default function PlotMap({ ref, plots, selectedId, mode, center, zoom, on
     undoVertex: () => {
       const d = map.current.pm.Draw.Polygon
       d._removeLastVertex?.()
+      if (!d.enabled()) {
+        map.current.pm.enableDraw('Polygon', DRAW_OPTS)
+        cb.current.onDrawProgress?.(0, 0)
+        return
+      }
       const pts = d._layer ? toPairs(d._layer.getLatLngs()) : []
       cb.current.onDrawProgress?.(pts.length, polygonAreaSqm(pts))
     },

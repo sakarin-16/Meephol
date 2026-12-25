@@ -9,5 +9,5 @@ export async function resizeImage(file, maxSide = 1280) {
   canvas.height = h
   canvas.getContext('2d').drawImage(bmp, 0, 0, w, h)
   bmp.close?.()
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('แปลงรูปไม่สำเร็จ'))), 'image/jpeg', 0.8))
 }

@@ -22,13 +22,17 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
     return () => { alive = false }
   }, [post.id])
 
+  useEffect(() => {
+    if (comments !== null) onCountChange?.(post.id, comments.length)
+  }, [comments, post.id, onCountChange])
+
   const send = async (e) => {
     e.preventDefault()
     if (!auth?.user) {
       auth?.openAuth?.()
       return
     }
-    if (!text.trim()) return
+    if (comments === null || !text.trim() || sending) return
     setSending(true)
     try {
       const authorName = resolveAuthorName(auth.user, garden?.name, auth.isAdmin, auth.displayName)
@@ -40,11 +44,7 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
         authorIsAdmin: auth.isAdmin,
         body: text,
       })
-      setComments((prev) => {
-        const next = [...(prev || []), c]
-        onCountChange?.(post.id, next.length)
-        return next
-      })
+      setComments((prev) => [...(prev || []), c])
       setText('')
     } catch (err) {
       ui.toast(err?.message || 'ส่งความคิดเห็นไม่สำเร็จ')
@@ -58,11 +58,7 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
     if (!ok) return
     try {
       await deleteComment(c.id)
-      setComments((prev) => {
-        const next = (prev || []).filter((x) => x.id !== c.id)
-        onCountChange?.(post.id, next.length)
-        return next
-      })
+      setComments((prev) => (prev || []).filter((x) => x.id !== c.id))
     } catch {
       ui.toast('ลบความคิดเห็นไม่สำเร็จ')
     }
@@ -82,7 +78,7 @@ export default function PostCommentsSheet({ post, onCountChange, onClose }) {
               placeholder="เขียนความคิดเห็นหรือคำแนะนำ..."
               maxLength={1500}
             />
-            <button type="submit" className="btn btn-primary" disabled={sending || !text.trim()}>
+            <button type="submit" className="btn btn-primary" disabled={comments === null || sending || !text.trim()}>
               {sending ? '...' : 'ส่ง'}
             </button>
           </form>

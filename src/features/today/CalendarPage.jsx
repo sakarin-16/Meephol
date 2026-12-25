@@ -11,7 +11,16 @@ const VIEWS = [['year', 'ปี'], ['month', 'เดือน'], ['day', 'วั
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 const ymdParts = (d) => d.split('-').map(Number)
 const weekdayLong = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long' })
-const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '')
+const isYmd = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '')
+  if (!m) return false
+  const y = Number(m[1])
+  const mo = Number(m[2])
+  const d = Number(m[3])
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false
+  const dt = new Date(y, mo - 1, d)
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d
+}
 
 function title(view, d) {
   const [y, m] = ymdParts(d)

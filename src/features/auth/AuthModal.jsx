@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Sheet from '../../components/Sheet.jsx'
 import { Field, useUi } from '../../components/ui.jsx'
 import { PrivacyPolicyContent } from '../legal/PrivacyPolicy.jsx'
@@ -27,6 +27,16 @@ export default function AuthModal() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!authOpen) {
+      setBusy(false)
+      setErr('')
+      setNotice('')
+      setPassword('')
+      setPrivacyOpen(false)
+    }
+  }, [authOpen])
 
   if (!authOpen) return null
 

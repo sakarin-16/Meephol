@@ -35,9 +35,31 @@ export async function patchSession(id, patch) {
   notifyWrite()
 }
 
-export async function addBasket(s, scaleKg) {
-  const basket = { id: uid(), gradeId: s.currentGradeId, scaleKg, tareKg: Number(s.tareKg) || 0, at: Date.now() }
-  await patchSession(s.id, { baskets: [...s.baskets, basket] })
+export async function setGradePrice(sessionId, gradeId, pricePerKg) {
+  await db.weighSessions.where('id').equals(sessionId).modify((x) => {
+    x.grades = (x.grades || []).map((g) => (g.id === gradeId ? { ...g, pricePerKg } : g))
+    x.updatedAt = Date.now()
+  })
+  notifyWrite()
+}
+
+// เพิ่มตะกร้าแบบ atomic ใน transaction เดียว (อ่านแถวล่าสุดจาก DB ก่อน append กันกดรัวแล้วตะกร้าหาย)
+export async function addBasket(sessionOrId, scaleKg) {
+  const sessionId = typeof sessionOrId === 'string' ? sessionOrId : sessionOrId?.id
+  const basket = await db.transaction('rw', db.weighSessions, async () => {
+    const s = await db.weighSessions.get(sessionId)
+    if (!s || s.deletedAt || s.status !== 'open') return null
+    const validGrade = (s.grades || []).some((g) => g.id === s.currentGradeId)
+      ? s.currentGradeId
+      : (s.grades?.[0]?.id || s.currentGradeId)
+    const item = { id: uid(), gradeId: validGrade, scaleKg, tareKg: Number(s.tareKg) || 0, at: Date.now() }
+    await db.weighSessions.update(s.id, {
+      baskets: [...(s.baskets || []), item],
+      updatedAt: Date.now(),
+    })
+    return item
+  })
+  if (basket) notifyWrite()
   return basket
 }
 

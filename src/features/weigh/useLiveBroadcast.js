@@ -44,18 +44,22 @@ export function useLiveHost(session, display, lastAdded) {
     })
 
     ch.on('broadcast', { event: 'request_sync' }, () => {
+      if (channelRef.current !== ch) return
       sendState(ch)
     })
 
     ch.on('presence', { event: 'sync' }, () => {
+      if (channelRef.current !== ch) return
       const state = ch.presenceState() || {}
       const count = Object.keys(state).filter((k) => k !== 'host').length
       setViewers(count)
     })
 
     ch.subscribe(async (st) => {
+      if (channelRef.current !== ch) return
       if (st === 'SUBSCRIBED') {
         await ch.track({ role: 'host', joinedAt: Date.now() })
+        if (channelRef.current !== ch) return
         setStatus('live')
         sendState(ch)
       } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') {
@@ -97,12 +101,13 @@ export function useLiveViewer(rawCode) {
   const [hostOnline, setHostOnline] = useState(false)
 
   useEffect(() => {
+    setPayload(null)
+    setHostOnline(false)
     if (!supabase || !code) {
       setStatus(code ? 'error' : 'idle')
-      setPayload(null)
-      setHostOnline(false)
       return
     }
+    let active = true
     setStatus('connecting')
     const viewerKey = `v-${uuid().slice(0, 8)}`
     const ch = supabase.channel(liveChannelName(code), {
@@ -110,12 +115,13 @@ export function useLiveViewer(rawCode) {
     })
 
     ch.on('broadcast', { event: 'state' }, ({ payload: next }) => {
-      if (!next) return
+      if (!active || !next) return
       setPayload(next)
       setStatus('live')
     })
 
     ch.on('presence', { event: 'sync' }, () => {
+      if (!active) return
       const state = ch.presenceState() || {}
       const hasHost = Boolean(state.host?.length)
       setHostOnline(hasHost)
@@ -125,8 +131,10 @@ export function useLiveViewer(rawCode) {
     })
 
     ch.subscribe(async (st) => {
+      if (!active) return
       if (st === 'SUBSCRIBED') {
         await ch.track({ role: 'viewer', joinedAt: Date.now() })
+        if (!active) return
         setStatus((prev) => (prev === 'live' ? 'live' : 'waiting'))
         ch.send({ type: 'broadcast', event: 'request_sync', payload: { at: Date.now() } })
       } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') {
@@ -135,6 +143,7 @@ export function useLiveViewer(rawCode) {
     })
 
     return () => {
+      active = false
       supabase.removeChannel(ch)
     }
   }, [code])

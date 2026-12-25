@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { pressKey, netWeight, canAdd, sessionTotals } from '../src/lib/weigh.js'
+import { pressKey, netWeight, canAdd, round2, sessionTotals } from '../src/lib/weigh.js'
 
 test('keypad allows one decimal point', () => {
   expect(pressKey('2', '.')).toBe('2.')
@@ -49,4 +49,25 @@ test('rows chunk net weights by 5', () => {
   const baskets = Array.from({ length: 7 }, (_, i) => ({ gradeId: 'A', scaleKg: 10 + i, tareKg: 0 }))
   const t = sessionTotals({ grades: [{ id: 'A', name: 'A', pricePerKg: 0 }], baskets })
   expect(t.rows).toEqual([[10, 11, 12, 13, 14], [15, 16]])
+})
+
+test('round2 handles tiny scientific-notation floats without returning NaN', () => {
+  expect(round2(1e-7)).toBe(0)
+  expect(round2(0.1 + 0.2 - 0.3)).toBe(0)
+  expect(netWeight(1.0000001, 1)).toBe(0)
+})
+
+test('orphaned gradeId baskets remain visible in byGrade instead of disappearing', () => {
+  const t = sessionTotals({
+    grades: [{ id: 'A', name: 'เกรด A', pricePerKg: 100 }],
+    baskets: [
+      { gradeId: 'A', scaleKg: 10, tareKg: 0 },
+      { gradeId: 'deleted-grade', scaleKg: 5, tareKg: 0 },
+    ],
+  })
+  expect(t.count).toBe(2)
+  expect(t.kg).toBe(15)
+  expect(t.byGrade).toHaveLength(2)
+  expect(t.byGrade[1].name).toBe('ไม่ระบุเกรด')
+  expect(t.byGrade[1].kg).toBe(5)
 })

@@ -3,7 +3,7 @@ import { DEFAULT_CENTER } from '../config.js'
 export const WEATHER_CACHE_TTL_MS = 3 * 60 * 60 * 1000 // แคชในเครื่อง 3 ชั่วโมง
 export const WEATHER_GPS_KEY = 'meephon:weatherGps:v1'
 const WEATHER_PLOT_PREFIX = 'meephon:weatherPlot:v1:'
-const CACHE_PREFIX = 'meephon:weatherCache:v3:'
+const CACHE_PREFIX = 'meephon:weatherCache:v4:'
 const BANGKOK_TZ = 'Asia/Bangkok'
 
 const THAI_WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์']
@@ -427,12 +427,21 @@ export function weatherCacheKey(lat, lng) {
   return `${CACHE_PREFIX}${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`
 }
 
-export function readWeatherCache(lat, lng, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function readWeatherCache(lat, lng, storage = typeof localStorage !== 'undefined' ? localStorage : null, nowDate = new Date()) {
   if (!storage) return null
   try {
     const raw = storage.getItem(weatherCacheKey(lat, lng))
     if (!raw) return null
     const parsed = JSON.parse(raw)
+    if (parsed?.raw && parsed?.fetchedAt) {
+      const fresh = parseOpenMeteo(parsed.raw, nowDate)
+      const fetchedParts = bangkokNowParts(new Date(parsed.fetchedAt))
+      return {
+        ...fresh,
+        fetchedAt: parsed.fetchedAt,
+        updatedLabel: `${String(fetchedParts.hour).padStart(2, '0')}:${fetchedParts.minute}`,
+      }
+    }
     if (!parsed?.fetchedAt || !parsed?.current || !Array.isArray(parsed?.next6Hours)) return null
     return parsed
   } catch {
@@ -440,10 +449,11 @@ export function readWeatherCache(lat, lng, storage = typeof localStorage !== 'un
   }
 }
 
-export function writeWeatherCache(lat, lng, data, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function writeWeatherCache(lat, lng, data, storage = typeof localStorage !== 'undefined' ? localStorage : null, rawJson = null) {
   if (!storage || !data) return
   try {
-    storage.setItem(weatherCacheKey(lat, lng), JSON.stringify(data))
+    const payload = rawJson ? { fetchedAt: data.fetchedAt, raw: rawJson } : data
+    storage.setItem(weatherCacheKey(lat, lng), JSON.stringify(payload))
   } catch {
     /* ignore quota errors */
   }
@@ -493,7 +503,7 @@ export async function loadWeatherForCoords(lat, lng, { force = false, fetchFn = 
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const json = await res.json()
     const parsed = parseOpenMeteo(json)
-    writeWeatherCache(lat, lng, parsed, storage)
+    writeWeatherCache(lat, lng, parsed, storage, json)
     return { data: parsed, stale: false, fromCache: false }
   } catch (err) {
     if (cached) return { data: cached, stale: true, fromCache: true }

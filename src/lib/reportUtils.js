@@ -55,7 +55,10 @@ export function periodDelta(current = 0, previous = 0) {
   const cur = r2(Number(current) || 0)
   const prev = r2(Number(previous) || 0)
   if (cur === 0 && prev === 0) return { diff: 0, pct: null, direction: 'none' }
-  if (prev === 0 && cur > 0) return { diff: cur, pct: null, direction: 'new' }
+  if (prev <= 0) {
+    if (cur > 0) return { diff: r2(cur - prev), pct: null, direction: 'new' }
+    return { diff: r2(cur - prev), pct: null, direction: 'none' }
+  }
   const diff = r2(cur - prev)
   const pct = Math.round(((cur - prev) / prev) * 100)
   const direction = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'
@@ -73,16 +76,16 @@ export function categoryBreakdown(rows = [], categories = []) {
       totals.set(cat, r2((totals.get(cat) || 0) + val))
     }
   }
-  const total = r2([...totals.values()].reduce((s, v) => s + v, 0))
-  const items = [...totals.entries()]
+  const positiveEntries = [...totals.entries()]
     .filter(([, amount]) => amount > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([category, amount]) => ({
-      category,
-      amount,
-      pct: total > 0 ? Math.round((amount / total) * 1000) / 10 : 0,
-    }))
-  return { total, items }
+  const positiveTotal = r2(positiveEntries.reduce((s, [, v]) => s + v, 0))
+  const items = positiveEntries.map(([category, amount]) => ({
+    category,
+    amount,
+    pct: positiveTotal > 0 ? Math.round((amount / positiveTotal) * 1000) / 10 : 0,
+  }))
+  return { total: positiveTotal, items }
 }
 
 /**
@@ -191,7 +194,12 @@ export function annotatePurchaseHistory(buys = []) {
 }
 
 function csvCell(v) {
-  const s = v == null ? '' : String(v)
+  if (v == null) return ''
+  let s = String(v)
+  // ป้องกัน Excel/Google Sheets ตีความเซลล์ข้อความขึ้นต้นด้วย = + - @ เป็นสูตร (Formula Injection)
+  if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`
+  }
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
@@ -248,7 +256,10 @@ export function buildReportCsv({
     const act = actById.get(l.activityId)
     const t = act ? typeById.get(act.typeId) : null
     const prod = l.productId ? prodById.get(l.productId) : null
-    const plotName = l.plotId === GARDEN_KEY ? GARDEN_NAME : plotById.get(l.plotId)?.name || 'แปลงที่ไม่พบ'
+    const plot = plotById.get(l.plotId)
+    const plotName = l.plotId === GARDEN_KEY
+      ? GARDEN_NAME
+      : plot ? (plot.deletedAt ? `${plot.name} (ลบแล้ว)` : plot.name) : 'แปลงที่ไม่พบ'
     pushRow([
       l.date,
       plotName,

@@ -8,12 +8,19 @@ export function useOpenSession() {
   const gardenId = useGardenId()
   const [id, setId] = useState(null)
   useEffect(() => {
-    ensureOpenSession(gardenId).then(setId)
+    let alive = true
+    setId(null)
+    ensureOpenSession(gardenId).then((sid) => { if (alive) setId(sid) })
+    return () => { alive = false }
   }, [gardenId])
   const s = useLiveQuery(() => (id ? db.weighSessions.get(id) : undefined), [id])
-  // ถ้ารอบนี้ถูกออกบิลไปแล้ว (เช่น จากอีกหน้า) ให้เปิดรอบใหม่
+  // ถ้ารอบนี้ถูกออกบิลหรือถูกลบไปแล้ว (เช่น จากอีกหน้าหรือซิงก์คลาวด์) ให้เปิดรอบใหม่
   useEffect(() => {
-    if (s && s.status !== 'open') ensureOpenSession(gardenId).then(setId)
+    let alive = true
+    if (s && (s.status !== 'open' || s.deletedAt)) {
+      ensureOpenSession(gardenId).then((sid) => { if (alive) setId(sid) })
+    }
+    return () => { alive = false }
   }, [s, gardenId])
-  return s && s.status === 'open' ? s : null
+  return s && s.status === 'open' && !s.deletedAt ? s : null
 }

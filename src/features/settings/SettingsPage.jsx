@@ -10,6 +10,7 @@ import { applyTheme } from '../../theme.js'
 import { Group, Row } from '../../components/ListGroup.jsx'
 import { shareOrDownload } from '../../lib/share.js'
 import { exportAll, importAll, validateBackup } from '../../lib/backup.js'
+import { invalidateSync, pushFullRestoreToCloud } from '../../lib/sync.js'
 import { thaiDate, todayLocal, ymd } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import ProfileSheet from '../auth/ProfileSheet.jsx'
@@ -25,8 +26,13 @@ export default function SettingsPage() {
   const [storage, setStorage] = useState(null)
   const fileRef = useRef()
   const [profileOpen, setProfileOpen] = useState(false)
+  const [gardenName, setGardenName] = useState('')
   const [sp, setSp] = useSearchParams()
   const tab = sp.get('tab') === 'app' ? 'app' : 'garden'
+
+  useEffect(() => {
+    if (garden?.name != null) setGardenName(garden.name)
+  }, [garden?.name, gardenId])
 
   useEffect(() => {
     ;(async () => {
@@ -63,18 +69,30 @@ export default function SettingsPage() {
     const v = validateBackup(obj)
     if (!v.ok) return ui.toast(v.error)
     const when = obj.exportedAt ? thaiDate(ymd(new Date(obj.exportedAt))) : 'ไม่ทราบวันที่'
+    const isSignedIn = Boolean(auth?.user)
+    if (isSignedIn && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return ui.toast('ขณะล็อกอินอยู่ ต้องต่ออินเทอร์เน็ตก่อนกู้คืนไฟล์สำรองขึ้นคลาวด์ (หรือออกจากระบบก่อน)')
+    }
     const ok = await ui.confirm({
       title: 'กู้คืนข้อมูล?',
-      text: `ข้อมูลปัจจุบันจะถูกแทนที่ทั้งหมด ด้วยไฟล์สำรองวันที่ ${when} (${obj.tables.activities?.length || 0} งาน, ${obj.tables.plots?.length || 0} แปลง)`,
+      text: isSignedIn
+        ? `ข้อมูลทั้งในเครื่องและบนคลาวด์จะถูกแทนที่ทั้งหมด ด้วยไฟล์สำรองวันที่ ${when} (${obj.tables.activities?.length || 0} งาน, ${obj.tables.plots?.length || 0} แปลง)`
+        : `ข้อมูลปัจจุบันจะถูกแทนที่ทั้งหมด ด้วยไฟล์สำรองวันที่ ${when} (${obj.tables.activities?.length || 0} งาน, ${obj.tables.plots?.length || 0} แปลง)`,
       ok: 'แทนที่ข้อมูล',
       danger: true,
     })
     if (!ok) return
     try {
-      await importAll(obj)
+      if (isSignedIn) {
+        invalidateSync()
+        await importAll(obj, { bumpUpdatedAt: true })
+        await pushFullRestoreToCloud(auth.user)
+      } else {
+        await importAll(obj)
+      }
       location.href = '/'
     } catch (e) {
-      ui.toast(`กู้คืนไม่สำเร็จ ข้อมูลเดิมยังอยู่ (${e.message})`)
+      ui.toast(`กู้คืนไม่สำเร็จ (${e.message})`)
     }
   }
 
@@ -137,7 +155,17 @@ export default function SettingsPage() {
                         danger: offline,
                       })
                       if (!ok) return
-                      await auth.signOut()
+                      const res = await auth.signOut()
+                      if (res?.syncFailed) {
+                        const forceOk = await ui.confirm({
+                          title: 'ซิงก์ข้อมูลล่าสุดไม่สำเร็จ',
+                          text: 'ไม่สามารถส่งข้อมูลที่เพิ่งแก้ไขขึ้นคลาวด์ได้ หากบังคับออกจากระบบตอนนี้ ข้อมูลที่ยังไม่ซิงก์จะหายไป ต้องการออกโดยไม่ซิงก์หรือไม่?',
+                          ok: 'บังคับออกจากระบบ',
+                          danger: true,
+                        })
+                        if (!forceOk) return
+                        await auth.signOut({ force: true })
+                      }
                       ui.toast('ออกจากระบบและล้างข้อมูลบนเครื่องนี้แล้ว')
                     }}
                   />
@@ -188,8 +216,20 @@ export default function SettingsPage() {
           )}
           <Group title="สวน">
             <Row icon="🌳" tint="soft" title="ชื่อสวน" chevron={false}>
-              <input key={gardenId} className="set-input" defaultValue={garden.name} aria-label="ชื่อสวน"
-                onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== garden.name && update('gardens', gardenId, { name: e.target.value.trim() })} />
+              <input
+                className="set-input"
+                value={gardenName}
+                aria-label="ชื่อสวน"
+                onChange={(e) => setGardenName(e.target.value)}
+                onBlur={() => {
+                  const trimmed = gardenName.trim()
+                  if (!trimmed) {
+                    setGardenName(garden.name)
+                  } else if (trimmed !== garden.name) {
+                    update('gardens', gardenId, { name: trimmed })
+                  }
+                }}
+              />
             </Row>
           </Group>
           <Group

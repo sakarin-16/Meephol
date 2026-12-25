@@ -96,7 +96,10 @@ export default function PlotsPage() {
   }
   const saveShape = async () => {
     const latlngs = mapRef.current.editedLatLngs()
-    if (latlngs) await update('plots', selectedId, { latlngs, areaSqm: polygonAreaSqm(latlngs) })
+    if (!latlngs || latlngs.length < 3) {
+      return ui.toast('รูปแปลงต้องมีอย่างน้อย 3 จุด')
+    }
+    await update('plots', selectedId, { latlngs, areaSqm: polygonAreaSqm(latlngs) })
     setMode('view')
     setSheet('detail')
     ui.toast('บันทึกรูปแปลงใหม่แล้ว')

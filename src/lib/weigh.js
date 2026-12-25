@@ -1,5 +1,9 @@
-// ปัดทศนิยม 2 ตำแหน่งแบบไม่เพี้ยนจากเลขทศนิยมของคอมพิวเตอร์
-export const round2 = (n) => Number(Math.round(Number(`${Number(n) || 0}e2`)) + 'e-2')
+// ปัดทศนิยม 2 ตำแหน่งแบบปลอดภัย (รองรับเลขทศนิยมขนาดเล็กมากในรูป scientific notation ไม่คืน NaN)
+export const round2 = (n) => {
+  const v = Number(n)
+  if (!Number.isFinite(v) || Math.abs(v) < 1e-9) return 0
+  return Math.round((v + Math.sign(v) * Number.EPSILON) * 100) / 100
+}
 
 // แป้นกดตัวเลข: จุดได้ตัวเดียว ทศนิยมไม่เกิน 2 หลัก จำนวนเต็มไม่เกิน 4 หลัก
 export function pressKey(display, key) {
@@ -25,8 +29,12 @@ export function sessionTotals({ grades = [], baskets = [] }) {
   for (const b of baskets) {
     const net = netWeight(b.scaleKg, b.tareKg)
     nets.push(net)
-    const g = byId.get(b.gradeId)
-    if (!g) continue
+    let g = byId.get(b.gradeId)
+    if (!g) {
+      const fallbackKey = b.gradeId || '__other'
+      g = { gradeId: fallbackKey, name: 'ไม่ระบุเกรด', count: 0, kg: 0, pricePerKg: 0, amount: 0 }
+      byId.set(fallbackKey, g)
+    }
     g.count += 1
     g.kg = round2(g.kg + net)
   }

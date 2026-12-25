@@ -35,20 +35,34 @@ export function mergeRecords(localRows = [], remoteRows = []) {
  *   ให้สลับไปใช้สวนจากคลาวด์แทน เพื่อไม่ให้สวนเปล่าซ้ำซ้อน
  * - นอกนั้นให้ผสานข้อมูลทั้งสองฝั่งเข้าด้วยกัน (ไม่ลบข้อมูลที่ผู้ใช้จดไว้)
  */
+const sortByAge = (rows) => [...rows].sort(
+  (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || String(a.id).localeCompare(String(b.id)),
+)
+
 export function chooseSyncStrategy({ localGardens = [], remoteGardens = [], localUserItemCount = 0 }) {
-  const activeRemote = remoteGardens.filter((g) => !g.deletedAt)
-  const activeLocal = localGardens.filter((g) => !g.deletedAt)
+  const activeRemote = sortByAge(remoteGardens.filter((g) => !g.deletedAt))
+  const activeLocal = sortByAge(localGardens.filter((g) => !g.deletedAt))
 
   if (activeRemote.length === 0) {
-    return { mode: 'merge', targetGardenId: activeLocal[0]?.id ?? null }
+    return { mode: 'merge', targetGardenId: activeLocal[0]?.id ?? null, consolidateFromGardenId: null }
   }
 
   const remoteIds = new Set(remoteGardens.map((g) => g.id))
   const hasOverlap = activeLocal.some((g) => remoteIds.has(g.id))
 
   if (!hasOverlap && localUserItemCount === 0 && activeLocal.length <= 1) {
-    return { mode: 'adopt-remote', targetGardenId: activeRemote[0].id }
+    return { mode: 'adopt-remote', targetGardenId: activeRemote[0].id, consolidateFromGardenId: null }
   }
 
-  return { mode: 'merge', targetGardenId: activeRemote[0].id }
+  // มีข้อมูลที่จดไว้ในโหมดทดลอง (1 สวน) แล้วล็อกอินเข้าบัญชีที่มีสวนบนคลาวด์อยู่แล้ว
+  // ให้ย้ายรายการจากสวนทดลองมารวมในสวนหลักบนคลาวด์ เพื่อไม่ให้ข้อมูลหายไปในสวนที่ 2 ที่สลับไม่ได้
+  if (!hasOverlap && localUserItemCount > 0 && activeLocal.length === 1) {
+    return {
+      mode: 'merge',
+      targetGardenId: activeRemote[0].id,
+      consolidateFromGardenId: activeLocal[0].id,
+    }
+  }
+
+  return { mode: 'merge', targetGardenId: activeRemote[0].id, consolidateFromGardenId: null }
 }

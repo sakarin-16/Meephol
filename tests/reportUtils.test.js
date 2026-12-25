@@ -182,4 +182,43 @@ describe('buildReportCsv', () => {
     expect(csv).toContain('"ค่าแรง, 2 คน"')
     expect(csv).toContain('354.27')
   })
+
+  it('neutralizes CSV formula injection and marks deleted plots consistently in summary and detail rows', () => {
+    const csv = buildReportCsv({
+      gardenName: '=SUM(A1:A5)',
+      rangeLabel: 'ธันวาคม 2569',
+      buysTotal: 0,
+      rep: {
+        total: 100,
+        rows: [{ name: 'แปลงเก่า', areaSqm: 1600, total: 100, perRai: 100, deleted: true }],
+      },
+      lines: [{ activityId: 'a1', date: '2026-12-20', plotId: 'p-del', category: 'ค่าใช้จ่ายอื่น', amount: 100 }],
+      from: '2026-12-01',
+      to: '2026-12-31',
+      activities: [{ id: 'a1', typeId: 't1', note: '+ค่าแรง 100' }],
+      types: [{ id: 't1', name: 'ตัดแต่งกิ่ง' }],
+      products: [],
+      plots: [{ id: 'p-del', name: 'แปลงเก่า', deletedAt: 1700000000000 }],
+    })
+    expect(csv).toContain("'=SUM(A1:A5)")
+    expect(csv).toContain("'+ค่าแรง 100")
+    expect(csv.match(/แปลงเก่า \(ลบแล้ว\)/g)?.length).toBe(2)
+  })
+})
+
+describe('negative/zero edge safety', () => {
+  it('periodDelta never returns Infinity on negative current with zero previous', () => {
+    const d = periodDelta(-500, 0)
+    expect(d.pct).toBeNull()
+    expect(Number.isFinite(d.diff)).toBe(true)
+  })
+
+  it('categoryBreakdown computes percentages against positive total without exceeding 100%', () => {
+    const res = categoryBreakdown(
+      [{ byCategory: { 'ปุ๋ย': 800, 'ค่าใช้จ่ายอื่น': -500 } }],
+      ['ปุ๋ย', 'ค่าใช้จ่ายอื่น'],
+    )
+    expect(res.total).toBe(800)
+    expect(res.items[0].pct).toBe(100)
+  })
 })

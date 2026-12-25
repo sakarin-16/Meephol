@@ -81,16 +81,19 @@ export async function forceCheckUpdate() {
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-    applyPendingUpdate()
-    return 'updating'
+    return 'latest'
   }
   const reg = await navigator.serviceWorker.getRegistration()
   if (!reg) {
-    applyPendingUpdate()
-    return 'updating'
+    return 'latest'
   }
   manualUpdateRequested = true
-  await reg.update()
+  try {
+    await reg.update()
+  } catch {
+    manualUpdateRequested = false
+    return 'latest'
+  }
   if (reg.waiting) {
     reg.waiting.postMessage({ type: 'SKIP_WAITING' })
     return 'updating'
@@ -98,10 +101,19 @@ export async function forceCheckUpdate() {
   if (reg.installing) {
     return new Promise((resolve) => {
       const sw = reg.installing
+      let settled = false
+      const done = (result) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        if (result !== 'updating') manualUpdateRequested = false
+        resolve(result)
+      }
+      const timer = setTimeout(() => done('latest'), 4000)
       sw.addEventListener('statechange', () => {
-        if (sw.state === 'installed' || sw.state === 'activated') resolve('updating')
+        if (sw.state === 'installed' || sw.state === 'activated') done('updating')
+        else if (sw.state === 'redundant') done('latest')
       })
-      setTimeout(() => resolve('updating'), 4000)
     })
   }
   manualUpdateRequested = false

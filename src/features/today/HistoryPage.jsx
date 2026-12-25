@@ -16,9 +16,12 @@ export default function HistoryPage() {
   const [typeId, setTypeId] = useState('')
   if (!summaries || !types || !plots) return <section className="page" />
 
+  const activePlotId = plotId === '__garden' || plots.some((p) => p.id === plotId) ? plotId : ''
+  const activeTypeId = types.some((t) => t.id === typeId) ? typeId : ''
+
   const list = summaries.filter((s) =>
-    (!typeId || s.activity.typeId === typeId) &&
-    (!plotId || (plotId === '__garden' ? !(s.activity.plotIds || []).length : s.activity.plotIds?.includes(plotId))))
+    (!activeTypeId || s.activity.typeId === activeTypeId) &&
+    (!activePlotId || (activePlotId === '__garden' ? !(s.activity.plotIds || []).length : s.activity.plotIds?.includes(activePlotId))))
   const byDate = []
   for (const s of list) {
     const last = byDate[byDate.length - 1]
@@ -35,16 +38,16 @@ export default function HistoryPage() {
         <button className="icon-btn back-btn" onClick={() => nav('/calendar')} aria-label="ปฏิทินงาน" title="ปฏิทินงาน"><Icon name="calendar" /></button>
       </div>
       <div className="row">
-        <select className="input grow" value={plotId} onChange={(e) => setPlotId(e.target.value)} aria-label="กรองตามแปลง">
+        <select className="input grow" value={activePlotId} onChange={(e) => setPlotId(e.target.value)} aria-label="กรองตามแปลง">
           <option value="">ทุกแปลง</option>
           {plots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           <option value="__garden">ทั้งสวน (ไม่ระบุแปลง)</option>
         </select>
       </div>
       <div className="type-chips">
-        <button className={`chip ${!typeId ? 'on' : ''}`} onClick={() => setTypeId('')}>ทั้งหมด</button>
+        <button className={`chip ${!activeTypeId ? 'on' : ''}`} onClick={() => setTypeId('')}>ทั้งหมด</button>
         {types.map((t) => (
-          <button key={t.id} className={`chip ${typeId === t.id ? 'on' : ''}`} onClick={() => setTypeId(t.id)}><ActivityIcon icon={t.icon} size={22} /> {t.name}</button>
+          <button key={t.id} className={`chip ${activeTypeId === t.id ? 'on' : ''}`} onClick={() => setTypeId(t.id)}><ActivityIcon icon={t.icon} size={22} /> {t.name}</button>
         ))}
       </div>
       {byDate.length === 0 && <p className="muted card">ไม่มีงานที่ตรงกับตัวกรอง</p>}

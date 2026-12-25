@@ -1,4 +1,5 @@
 import { lazy } from 'react'
+import { Navigate } from 'react-router'
 import TodayPage from './features/today/TodayPage.jsx'
 import StockPage from './features/stock/StockPage.jsx'
 import SettingsPage from './features/settings/SettingsPage.jsx'
@@ -37,4 +38,5 @@ export const pages = [
   ['/weigh/bills', <BillsPage />],
   ['/settings', <SettingsPage />],
   ['/privacy', <PrivacyPage />],
+  ['*', <Navigate to="/" replace />],
 ]

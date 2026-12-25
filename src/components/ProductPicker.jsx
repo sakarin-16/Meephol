@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import Icon from './Icon.jsx'
 import Sheet from './Sheet.jsx'
 import { filterProducts } from '../lib/productFilter.js'
@@ -28,7 +28,9 @@ export default function ProductPicker({
     const list = collectCategories(products).filter((c) => products.some((p) => (p.category || 'อื่น ๆ') === c))
     return list.length > 1 ? ['ทั้งหมด', ...list] : []
   }, [products])
-  const visible = useMemo(() => filterProducts(products, q, cat), [products, q, cat])
+  const activeCat = categories.includes(cat) ? cat : 'ทั้งหมด'
+  const visible = useMemo(() => filterProducts(products, q, activeCat), [products, q, activeCat])
+  const closePicker = useCallback(() => setOpen(false), [])
 
   const openPicker = () => {
     if (disabled) return
@@ -61,7 +63,7 @@ export default function ProductPicker({
       {open && (
         <Sheet
           title="เลือกสินค้า"
-          onClose={() => setOpen(false)}
+          onClose={closePicker}
           footer={onNewProduct ? (
             <button
               type="button"
@@ -95,8 +97,8 @@ export default function ProductPicker({
                   key={c}
                   type="button"
                   role="tab"
-                  aria-selected={cat === c}
-                  className={`chip ${cat === c ? 'on' : ''}`}
+                  aria-selected={activeCat === c}
+                  className={`chip ${activeCat === c ? 'on' : ''}`}
                   onClick={() => setCat(c)}
                 >
                   {c}
@@ -106,7 +108,13 @@ export default function ProductPicker({
           )}
 
           {visible.length === 0 ? (
-            <p className="muted small picker-empty">ไม่พบสินค้าที่ตรงกับ “{q.trim()}”</p>
+            <p className="muted small picker-empty">
+              {products.length === 0
+                ? 'ยังไม่มีสินค้าในสต็อก'
+                : q.trim()
+                  ? `ไม่พบสินค้าที่ตรงกับ “${q.trim()}”`
+                  : 'ไม่พบสินค้าในหมวดนี้'}
+            </p>
           ) : (
             <div className="card card-tight list picker-list">
               {visible.map((p) => {

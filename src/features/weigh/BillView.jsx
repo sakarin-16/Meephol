@@ -57,6 +57,7 @@ export default function BillView() {
     setBusy(true)
     try {
       const blob = await makeBillPng(ref.current)
+      if (!blob) throw new Error('empty')
       const file = new File([blob], `บิล-${bill.number}.png`, { type: 'image/png' })
       setPic({ file, url: URL.createObjectURL(blob) })
     } catch {
@@ -70,11 +71,25 @@ export default function BillView() {
     const r = await shareOrDownload(pic.file, undefined, `บิล ${bill.number}`)
     if (r === 'downloaded') ui.toast(isIOS() ? 'ถ้าไม่เห็นรูปในแอปรูปภาพ ให้กดค้างที่รูปบิลแล้วเลือก "บันทึกไปยังรูปภาพ"' : 'ดาวน์โหลดรูปบิลแล้ว')
   }
-  const download = async () => downloadFile(new File([await pdf()], fileName, { type: 'application/pdf' }))
+  const download = async () => {
+    try {
+      const blob = await pdf()
+      if (!blob) throw new Error('empty')
+      downloadFile(new File([blob], fileName, { type: 'application/pdf' }))
+    } catch {
+      ui.toast('สร้างไฟล์ PDF ไม่สำเร็จ ลองอีกครั้ง')
+    }
+  }
   const share = async () => {
-    const file = new File([await pdf()], fileName, { type: 'application/pdf' })
-    const r = await shareOrDownload(file, undefined, `บิล ${bill.number}`)
-    if (r === 'downloaded') ui.toast('แชร์ไม่ได้ในเครื่องนี้ ดาวน์โหลดไฟล์ PDF ให้แทน')
+    try {
+      const blob = await pdf()
+      if (!blob) throw new Error('empty')
+      const file = new File([blob], fileName, { type: 'application/pdf' })
+      const r = await shareOrDownload(file, undefined, `บิล ${bill.number}`)
+      if (r === 'downloaded') ui.toast('แชร์ไม่ได้ในเครื่องนี้ ดาวน์โหลดไฟล์ PDF ให้แทน')
+    } catch {
+      ui.toast('สร้างไฟล์ PDF ไม่สำเร็จ ลองอีกครั้ง')
+    }
   }
 
   return (

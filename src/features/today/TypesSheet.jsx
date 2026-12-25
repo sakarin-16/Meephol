@@ -10,21 +10,26 @@ export default function TypesSheet({ types, gardenId, onClose }) {
   const ui = useUi()
 
   const moveType = async (i, dir) => {
-    const a = types[i]
-    const b = types[i + dir]
-    if (!b) return
+    const j = i + dir
+    if (j < 0 || j >= types.length) return
+    const reordered = [...types]
+    ;[reordered[i], reordered[j]] = [reordered[j], reordered[i]]
     await db.transaction('rw', db.activityTypes, async () => {
-      await update('activityTypes', a.id, { order: b.order })
-      await update('activityTypes', b.id, { order: a.order })
+      for (let idx = 0; idx < reordered.length; idx++) {
+        if (reordered[idx].order !== idx) {
+          await update('activityTypes', reordered[idx].id, { order: idx })
+        }
+      }
     })
   }
 
   const addType = async () => {
-    const order = Math.max(...types.map((t) => t.order), 0) + 1
+    const order = Math.max(...types.map((t) => t.order), -1) + 1
     await insert('activityTypes', { gardenId, name: 'งานใหม่', icon: '📝', usesStock: false, order })
   }
 
   const removeType = async (t) => {
+    if (types.length <= 1) return ui.toast('ต้องมีประเภทงานอย่างน้อย 1 อย่าง')
     const used = await db.activities.where({ gardenId }).filter((a) => !a.deletedAt && a.typeId === t.id).count()
     if (used) return ui.toast(`"${t.name}" มีงานบันทึกไว้ ${used} รายการ ลบไม่ได้`)
     const ok = await ui.confirm({ title: `ลบประเภทงาน "${t.name}"?`, ok: 'ลบ', danger: true })

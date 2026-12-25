@@ -2,34 +2,57 @@ import { useState } from 'react'
 import Sheet from '../../components/Sheet.jsx'
 import DateField from '../../components/DateField.jsx'
 import ProductPicker from '../../components/ProductPicker.jsx'
-import { Field, NumberInput, toNum } from '../../components/ui.jsx'
+import { Field, NumberInput } from '../../components/ui.jsx'
 import { money, todayLocal } from '../../lib/format.js'
 import { sortProductsTh } from '../../lib/productFilter.js'
 import { toBase } from '../../lib/stock.js'
 import { unitsOf } from './units.js'
 
+const parseStrictNum = (v) => {
+  const s = String(v ?? '').trim()
+  if (!s) return null
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
+
 // ซื้อเข้า (สร้างใหม่หรือแก้รายการเดิม)
 export default function PurchaseForm({ products, ledgers, initial, productId, onSave, onDelete, onClose, onNewProduct }) {
   const sorted = sortProductsTh(products)
-  const [pid, setPid] = useState(initial?.productId || productId || sorted[0]?.id || '')
+  const initialPid = initial?.productId || productId || sorted[0]?.id || ''
+  const initialProduct = products.find((p) => p.id === initialPid)
+  const initialUnitValid = Boolean(initial?.enteredUnit && unitsOf(initialProduct).includes(initial.enteredUnit))
+
+  const [pid, setPid] = useState(initialPid)
   const product = products.find((p) => p.id === pid)
-  const [unit, setUnit] = useState(initial?.enteredUnit || product?.unit || '')
-  const [qty, setQty] = useState(initial ? String(initial.enteredQty ?? initial.qty) : '')
+  const [unit, setUnit] = useState(initialUnitValid ? initial.enteredUnit : (initialProduct?.unit || ''))
+  const [qty, setQty] = useState(
+    initial ? String(initialUnitValid ? (initial.enteredQty ?? initial.qty) : initial.qty) : '',
+  )
   const [total, setTotal] = useState(initial ? String(initial.totalPrice) : '')
   const [date, setDate] = useState(initial?.date || todayLocal())
   const [shop, setShop] = useState(initial?.shop || '')
+  const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
   const units = unitsOf(product)
   const curUnit = units.includes(unit) ? unit : product?.unit
-  const q = toNum(qty)
-  const t = toNum(total)
+  const q = parseStrictNum(qty)
+  const t = parseStrictNum(total)
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return
     if (!product) return setErr('เลือกสินค้าก่อน')
-    if (!(q > 0)) return setErr('ใส่จำนวนที่ซื้อ')
-    if (!(t >= 0) || total === '') return setErr('ใส่ราคารวม')
-    onSave({ productId: pid, type: 'buy', date, qty: toBase(q, curUnit, product), enteredQty: q, enteredUnit: curUnit, totalPrice: t, shop: shop.trim() })
+    if (q === null || !(q > 0)) return setErr('ใส่จำนวนที่ซื้อ')
+    if (t === null || !(t >= 0)) return setErr('ใส่ราคารวมให้ถูกต้อง')
+    setErr('')
+    setSaving(true)
+    try {
+      await onSave({ productId: pid, type: 'buy', date, qty: toBase(q, curUnit, product), enteredQty: q, enteredUnit: curUnit, totalPrice: t, shop: shop.trim() })
+    } catch (e) {
+      setErr(e?.message || 'บันทึกไม่สำเร็จ กรุณาลองใหม่')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -38,8 +61,8 @@ export default function PurchaseForm({ products, ledgers, initial, productId, on
       onClose={onClose}
       footer={
         <>
-          {onDelete && <button className="btn btn-danger" onClick={onDelete}>ลบ</button>}
-          <button className="btn btn-primary grow btn-lg" onClick={save}>บันทึกการซื้อ</button>
+          {onDelete && <button className="btn btn-danger" disabled={saving} onClick={onDelete}>ลบ</button>}
+          <button className="btn btn-primary grow btn-lg" disabled={saving} onClick={save}>{saving ? 'กำลังบันทึก...' : 'บันทึกการซื้อ'}</button>
         </>
       }
     >
@@ -71,7 +94,7 @@ export default function PurchaseForm({ products, ledgers, initial, productId, on
         <NumberInput value={total} onChange={setTotal} placeholder="0.00" />
       </Field>
       <div className="calc">
-        {q > 0 && total !== '' ? <>ตกหน่วยละ <b>{money(t / q)}</b> บาท/{curUnit}</> : <span className="muted">ราคาต่อหน่วยจะคำนวณให้</span>}
+        {q !== null && q > 0 && t !== null && t >= 0 ? <>ตกหน่วยละ <b>{money(t / q)}</b> บาท/{curUnit}</> : <span className="muted">ราคาต่อหน่วยจะคำนวณให้</span>}
       </div>
       <DateField value={date} onChange={setDate} />
       <Field label="ร้าน (ไม่บังคับ)">

@@ -43,15 +43,22 @@ export function formatThaiAreaName(json) {
     a.state || a.province,
   ]
   const out = []
-  const seen = new Set()
+  const seenExact = new Set()
+  const seenBare = new Map()
+  const prefixRe = /^(ต\.|อ\.|จ\.|แขวง|เขต)/
   for (const raw of rawParts) {
     if (!raw) continue
     const clean = String(raw).trim()
     if (!clean || isNoise(clean)) continue
     const short = shortenThaiAdmin(clean)
-    const key = short.replace(/^(ต\.|อ\.|จ\.|แขวง|เขต)/, '')
-    if (seen.has(key)) continue
-    seen.add(key)
+    if (seenExact.has(short)) continue
+    const hasPrefix = prefixRe.test(short)
+    const bare = short.replace(prefixRe, '')
+    const prev = seenBare.get(bare)
+    // เก็บทั้ง ต.ท่าใหม่ และ อ.ท่าใหม่ เมื่อทั้งคู่ระบุระดับการปกครองต่างกัน แต่ตัดซ้ำถ้าฝั่งใดฝั่งหนึ่งไม่มีคำนำหน้า
+    if (prev && (!hasPrefix || !prev.hasPrefix)) continue
+    seenExact.add(short)
+    if (!prev) seenBare.set(bare, { hasPrefix })
     out.push(short)
   }
   return out.join(' ')

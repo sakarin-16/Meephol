@@ -275,5 +275,9 @@ describe('loadWeatherForCoords & cache', () => {
     expect(fallback.stale).toBe(true)
     expect(fallback.fromCache).toBe(true)
     expect(fallback.data.current.temp).toBe(27)
+
+    // อ่านแคชข้ามชั่วโมง (09:30 น. ของวันเดียวกัน) → next6Hours ต้องเลื่อนมาเริ่มที่ 09:00 ไม่ค้างอดีต
+    const later = readWeatherCache(12.95, 101.65, storage, new Date('2026-12-24T02:30:00Z'))
+    expect(later.next6Hours[0].hourLabel).toBe('09:00')
   })
 })

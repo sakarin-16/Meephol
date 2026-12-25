@@ -4,8 +4,7 @@ import { DraftInput, DraftNumberInput, Field, useUi } from '../../components/ui.
 import { money, num } from '../../lib/format.js'
 import { sessionTotals } from '../../lib/weigh.js'
 import { useOpenSession } from './useSession.js'
-import { billSession, patchSession } from './session.js'
-import { db } from '../../db/db.js'
+import { billSession, patchSession, setGradePrice } from './session.js'
 import BasketTable from './BasketTable.jsx'
 
 export default function SummaryPage() {
@@ -15,7 +14,7 @@ export default function SummaryPage() {
   if (!s) return <section className="page" />
   const priced = { ...s, grades: s.grades.map((g) => ({ ...g, pricePerKg: Number(g.pricePerKg) || 0 })) }
   const t = sessionTotals(priced)
-  const setPrice = (id, v) => db.weighSessions.where('id').equals(s.id).modify((x) => { x.grades = x.grades.map((g) => (g.id === id ? { ...g, pricePerKg: v } : g)); x.updatedAt = Date.now() })
+  const setPrice = (id, v) => setGradePrice(s.id, id, v)
   const used = new Set(s.baskets.map((b) => b.gradeId))
 
   const issue = async () => {

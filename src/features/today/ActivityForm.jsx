@@ -20,6 +20,12 @@ import { uuid } from '../../lib/uuid.js'
 
 const MAX_PHOTOS = 3
 const newItem = (productId = '', qty = '', unit = '') => ({ key: uuid(), productId, qty, unit })
+const parseStrictNum = (v) => {
+  const s = String(v ?? '').trim()
+  if (!s) return null
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
 
 // ฟอร์มบันทึกงาน: /activity/new/:typeId และ /activity/:id (แก้ไข)
 // key ตามพารามิเตอร์ เพื่อให้เริ่มฟอร์มใหม่เมื่อเปลี่ยนงาน
@@ -50,14 +56,15 @@ function ActivityForm() {
 
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
   const fileRef = useRef()
 
   // เตรียมค่าเริ่มต้น (แก้ไข: จากงานเดิม / ใหม่: จากงานล่าสุดประเภทเดียวกัน)
   useEffect(() => {
-    if (f || !types || !activities || !moves || existingPhotos === undefined) return
+    if (f || !types || !plots || !products || !activities || !moves || existingPhotos === undefined) return
     if (isEdit) {
       if (existing === undefined) return
-      if (!existing) return setF({ missing: true })
+      if (!existing || existing.deletedAt || existing.gardenId !== gardenId) return setF({ missing: true })
       const uses = moves.filter((m) => m.activityId === id && m.type === 'use' && !m.deletedAt)
       setF({
         date: existing.date,
@@ -73,8 +80,12 @@ function ActivityForm() {
       return
     }
     const type = types.find((t) => t.id === typeParam) || types[0]
+    if (!type) return setF({ missing: true })
     const last = activities.filter((a) => a.typeId === type.id).sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))[0]
-    const lastUses = last ? moves.filter((m) => m.activityId === last.id && m.type === 'use' && !m.deletedAt) : []
+    const liveProductIds = new Set((products || []).map((p) => p.id))
+    const lastUses = last
+      ? moves.filter((m) => m.activityId === last.id && m.type === 'use' && !m.deletedAt && liveProductIds.has(m.productId))
+      : []
     const livePlotIds = new Set((plots || []).map((p) => p.id))
     setF({
       date: dateParam || todayLocal(),
@@ -88,7 +99,7 @@ function ActivityForm() {
       showItems: type.usesStock || lastUses.length > 0,
       prefilled: !!last,
     })
-  }, [f, types, activities, moves, existing, existingPhotos, isEdit, id, typeParam, plots])
+  }, [f, types, plots, products, activities, moves, existing, existingPhotos, isEdit, id, typeParam, gardenId, dateParam])
 
   // ของที่งานนี้ใช้ไปเดิม (ตอนแก้ไขต้องคืนกลับก่อนเช็กว่าพอไหม)
   const ownUse = useMemo(() => {
@@ -110,19 +121,47 @@ function ActivityForm() {
   const itemInfo = (it) => resolveItem(it, productsAll, ledgers, ownUse)
   const infos = f.items.map((it) => ({ it, ...itemInfo(it) }))
   const usedTotals = new Map()
-  infos.forEach((x) => x.p && usedTotals.set(x.p.id, (usedTotals.get(x.p.id) || 0) + x.base))
-  const estTotal = infos.reduce((s, x) => s + (x.est || 0), 0) + toNum(f.extraCost)
+  infos.forEach((x) => x.p && x.base > 0 && usedTotals.set(x.p.id, (usedTotals.get(x.p.id) || 0) + x.base))
+  const extraParsed = parseStrictNum(f.extraCost)
+  const estTotal = infos.reduce((s, x) => s + (x.base > 0 ? (x.est || 0) : 0), 0) + Math.max(0, extraParsed || 0)
 
   const addPhotos = async (files) => {
-    const room = MAX_PHOTOS - f.photos.length
+    if (!files?.length || photoBusy) return
+    const room = Math.max(0, MAX_PHOTOS - f.photos.length)
+    if (room <= 0) return ui.toast(`แนบรูปได้สูงสุด ${MAX_PHOTOS} รูป`)
     const picked = [...files].slice(0, room)
     if (files.length > room) ui.toast(`แนบรูปได้สูงสุด ${MAX_PHOTOS} รูป`)
-    const blobs = await Promise.all(picked.map((file) => resizeImage(file)))
-    setF((s) => ({ ...s, photos: [...s.photos, ...blobs.map((blob) => ({ key: uuid(), blob }))] }))
+    setPhotoBusy(true)
+    try {
+      const results = await Promise.allSettled(picked.map((file) => resizeImage(file)))
+      const blobs = results.filter((r) => r.status === 'fulfilled' && r.value instanceof Blob).map((r) => r.value)
+      if (blobs.length < picked.length) {
+        ui.toast('บางรูปอ่านไม่ได้ (รองรับ JPG / PNG / WebP)')
+      }
+      if (blobs.length) {
+        setF((s) => ({
+          ...s,
+          photos: [...s.photos, ...blobs.map((blob) => ({ key: uuid(), blob }))].slice(0, MAX_PHOTOS),
+        }))
+      }
+    } finally {
+      setPhotoBusy(false)
+    }
   }
 
   const save = async () => {
+    if (busy || photoBusy) return
+    if (f.extraCost.trim() !== '' && (extraParsed === null || extraParsed < 0)) {
+      return ui.toast('กรุณาใส่ค่าใช้จ่ายอื่นเป็นตัวเลขที่ไม่ติดลบ')
+    }
+    for (const x of infos) {
+      if (x.p && String(x.it.qty ?? '').trim() !== '') {
+        const qn = parseStrictNum(x.it.qty)
+        if (qn === null || qn < 0) return ui.toast(`กรุณาใส่จำนวน "${x.p.name}" ให้ถูกต้อง`)
+      }
+    }
     const items = infos.filter((x) => x.p && x.base > 0)
+    const cleanExtra = Math.max(0, extraParsed || 0)
     setBusy(true)
     try {
       await db.transaction('rw', db.activities, db.stockMoves, db.photos, async () => {
@@ -130,12 +169,14 @@ function ActivityForm() {
           date: f.date,
           typeId: f.typeId,
           plotIds: f.plotIds,
-          extraCost: toNum(f.extraCost) || 0,
+          extraCost: cleanExtra,
           extraNote: f.extraNote.trim(),
           note: f.note.trim(),
         }
         let actId = id
         if (isEdit) {
+          const cur = await db.activities.get(id)
+          if (!cur || cur.deletedAt || cur.gardenId !== gardenId) throw new Error('งานนี้ถูกลบไปแล้ว')
           await update('activities', id, data)
           const old = await db.stockMoves.where({ activityId: id }).filter((m) => !m.deletedAt).toArray()
           for (const m of old) await softDelete('stockMoves', m.id)
@@ -150,13 +191,13 @@ function ActivityForm() {
         }
         const keep = new Set(f.photos.filter((p) => p.id).map((p) => p.id))
         for (const p of existingPhotos || []) if (!keep.has(p.id)) await softDelete('photos', p.id)
-        for (const p of f.photos.filter((p) => !p.id)) await insert('photos', { gardenId, activityId: actId, blob: p.blob })
+        for (const p of f.photos.filter((p) => !p.id && p.blob instanceof Blob)) await insert('photos', { gardenId, activityId: actId, blob: p.blob })
       })
       ui.toast(isEdit ? 'แก้ไขงานแล้ว' : `บันทึก${type?.name || 'งาน'}แล้ว`)
       trackEvent('activity_saved', {
         is_edit: isEdit,
         has_stock: items.length > 0,
-        has_extra_cost: Boolean(toNum(f.extraCost)),
+        has_extra_cost: Boolean(cleanExtra),
         has_photo: f.photos.length > 0,
       })
       nav(isEdit || dateParam ? -1 : '/')
@@ -222,7 +263,7 @@ function ActivityForm() {
       {f.showItems ? (
         <div className="field">
           <span>ปุ๋ย / ยา ที่ใช้</span>
-          {products.length === 0 ? (
+          {products.length === 0 && infos.length === 0 ? (
             <p className="muted small">ยังไม่มีสินค้าในสต็อก เพิ่มได้ที่แท็บสต็อก</p>
           ) : (
             <div className="items">
@@ -261,7 +302,9 @@ function ActivityForm() {
                   </div>
                 )
               })}
-              <button type="button" className="btn btn-ghost link-btn" onClick={() => set('items', [...f.items, newItem()])}>+ เพิ่มอีกรายการ</button>
+              {products.length > 0 && (
+                <button type="button" className="btn btn-ghost link-btn" onClick={() => set('items', [...f.items, newItem()])}>+ เพิ่มอีกรายการ</button>
+              )}
             </div>
           )}
         </div>
@@ -292,7 +335,7 @@ function ActivityForm() {
             </div>
           ))}
           {f.photos.length < MAX_PHOTOS && (
-            <button type="button" className="photo add" onClick={() => fileRef.current.click()} aria-label="เพิ่มรูป"><Icon name="camera" /></button>
+            <button type="button" className="photo add" disabled={photoBusy} onClick={() => fileRef.current.click()} aria-label="เพิ่มรูป"><Icon name="camera" /></button>
           )}
         </div>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
@@ -303,7 +346,7 @@ function ActivityForm() {
           <span className="muted small">ต้นทุนประมาณ</span>
           <div className="est">{money(estTotal)} บาท</div>
         </div>
-        <button className="btn btn-primary btn-lg" onClick={save} disabled={busy}>{isEdit ? 'บันทึกการแก้ไข' : 'บันทึกงาน'}</button>
+        <button className="btn btn-primary btn-lg" onClick={save} disabled={busy || photoBusy}>{photoBusy ? 'กำลังย่อรูป...' : isEdit ? 'บันทึกการแก้ไข' : 'บันทึกงาน'}</button>
       </div>
     </section>
   )

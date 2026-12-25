@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { test, expect, beforeEach } from 'vitest'
 import { db, seedIfEmpty } from '../src/db/db.js'
 import { onDbWrite } from '../src/db/repo.js'
-import { ensureOpenSession, patchSession, billSession } from '../src/features/weigh/session.js'
+import { addBasket, ensureOpenSession, patchSession, setGradePrice, billSession } from '../src/features/weigh/session.js'
 
 let g
 beforeEach(async () => {
@@ -34,16 +34,26 @@ test('the bill uses what is saved, not a stale copy of the round', async () => {
   expect(bill.totals.amount).toBe(3375)
 })
 
-test('patchSession and billSession notify auto-sync listeners via onDbWrite', async () => {
+test('patchSession, setGradePrice, and billSession notify auto-sync listeners via onDbWrite', async () => {
   let writes = 0
   const unsub = onDbWrite(() => { writes += 1 })
   try {
     const s = await sessionWithBasket()
     expect(writes).toBeGreaterThanOrEqual(1)
+    const beforePrice = writes
+    await setGradePrice(s.id, s.grades[0].id, '165')
+    expect(writes).toBeGreaterThan(beforePrice)
     const beforeBill = writes
     await billSession(s)
     expect(writes).toBeGreaterThan(beforeBill)
   } finally {
     unsub()
   }
+})
+
+test('concurrent addBasket calls preserve every basket atomically', async () => {
+  const id = await ensureOpenSession(g)
+  await Promise.all([addBasket(id, 20), addBasket(id, 25), addBasket(id, 30)])
+  const s = await db.weighSessions.get(id)
+  expect(s.baskets.map((b) => b.scaleKg).sort((a, b) => a - b)).toEqual([20, 25, 30])
 })

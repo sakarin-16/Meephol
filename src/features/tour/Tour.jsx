@@ -14,19 +14,38 @@ export function TourProvider({ children }) {
   const nav = useNavigate()
   const { pathname } = useLocation()
   const [run, setRun] = useState(null) // { tour, i }
+  const reachedPathRef = useRef(false)
 
   const start = useCallback((id) => {
     const tour = tourFor(id)
     if (!tour) return
-    if (window.location.pathname !== tour.path) nav(tour.path)
+    reachedPathRef.current = window.location.pathname === tour.path
+    if (!reachedPathRef.current) nav(tour.path)
     setRun({ tour, i: 0 })
   }, [nav])
+
+  // ปิดทัวร์อัตโนมัติ (โดยไม่บันทึกว่าดูจบแล้ว) หากผู้ใช้กดย้อนกลับออกจากหน้าที่กำลังสอน
+  useEffect(() => {
+    if (!run) {
+      reachedPathRef.current = false
+      return
+    }
+    if (pathname === run.tour.path) {
+      reachedPathRef.current = true
+    } else if (reachedPathRef.current) {
+      reachedPathRef.current = false
+      setRun(null)
+    }
+  }, [pathname, run])
 
   useEffect(() => {
     if (pathname !== '/') return
     let live = true
     getSetting('tourDone.welcome').then((done) => {
-      if (live && !done) setRun((r) => r || { tour: tourFor('welcome'), i: 0 })
+      if (live && !done) {
+        reachedPathRef.current = true
+        setRun((r) => r || { tour: tourFor('welcome'), i: 0 })
+      }
     })
     return () => { live = false }
   }, [pathname])

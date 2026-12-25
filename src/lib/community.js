@@ -54,6 +54,22 @@ export async function fetchLatestAnnouncement() {
   return data || null
 }
 
+async function fetchAllPostRefs(table, selectCols, ids) {
+  const PAGE = 1000
+  const all = []
+  for (let from = 0; ; from += PAGE) {
+    let q = supabase.from(table).select(selectCols).in('post_id', ids)
+    if (typeof q.order === 'function') q = q.order('id', { ascending: true })
+    if (typeof q.range === 'function') q = q.range(from, from + PAGE - 1)
+    const { data, error } = await q
+    if (error) throw error
+    if (!data?.length) break
+    all.push(...data)
+    if (data.length < PAGE || typeof q.range !== 'function') break
+  }
+  return all
+}
+
 export async function fetchPosts({ category = 'ทั้งหมด', userId = null } = {}) {
   if (!supabase) return []
   let q = supabase
@@ -69,17 +85,20 @@ export async function fetchPosts({ category = 'ทั้งหมด', userId = 
   if (!posts?.length) return []
 
   const ids = posts.map((p) => p.id)
-  const [{ data: likes }, { data: comments }] = await Promise.all([
-    supabase.from('community_likes').select('post_id, user_id').in('post_id', ids),
-    supabase.from('community_comments').select('post_id').in('post_id', ids),
+  const [likes, comments, myLikesRes] = await Promise.all([
+    fetchAllPostRefs('community_likes', 'id, post_id', ids),
+    fetchAllPostRefs('community_comments', 'id, post_id', ids),
+    userId
+      ? supabase.from('community_likes').select('post_id').in('post_id', ids).eq('user_id', userId)
+      : Promise.resolve({ data: [], error: null }),
   ])
+  if (myLikesRes?.error) throw myLikesRes.error
 
   const likeCount = new Map()
-  const likedByMe = new Set()
   for (const l of likes || []) {
     likeCount.set(l.post_id, (likeCount.get(l.post_id) || 0) + 1)
-    if (userId && l.user_id === userId) likedByMe.add(l.post_id)
   }
+  const likedByMe = new Set((myLikesRes?.data || []).map((l) => l.post_id))
 
   const commentCount = new Map()
   for (const c of comments || []) {
