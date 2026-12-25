@@ -1,5 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import Icon from '../../components/Icon.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import { useActivityTypes } from '../../db/hooks.js'
 import { money, thaiDate, todayLocal, MONTHS_TH, MONTHS_TH_FULL, beYear } from '../../lib/format.js'
 import { monthGrid, inPeriod, shiftDate, periodSummary, heatLevel, groupByDate } from '../../lib/calendar.js'
@@ -71,7 +72,7 @@ export default function CalendarPage() {
             </div>
             <div className="row-wrap">
               {sum.byType.map((t) => (
-                <span key={t.typeId} className="cal-type"><span aria-hidden="true">{t.icon}</span>{t.name} <b className="num">{t.count}</b></span>
+                <span key={t.typeId} className="cal-type"><ActivityIcon icon={t.icon} size={20} />{t.name} <b className="num">{t.count}</b></span>
               ))}
             </div>
           </>
@@ -86,7 +87,7 @@ export default function CalendarPage() {
           <h2 className="sub-h">{date === today ? 'จดงานของวันนี้เพิ่ม' : `จดงานย้อนหลังของวันที่ ${thaiDate(date)}`}</h2>
           <div className="type-chips">
             {types.map((t) => (
-              <Link key={t.id} to={`/activity/new/${t.id}?date=${date}`} className="chip">{t.icon} {t.name}</Link>
+              <Link key={t.id} to={`/activity/new/${t.id}?date=${date}`} className="chip"><ActivityIcon icon={t.icon} size={22} /> {t.name}</Link>
             ))}
           </div>
         </div>
@@ -140,7 +141,7 @@ function MonthView({ year, month0, byDate, today, onDay }) {
               <button key={j} className={`cal-day${items.length ? ' has' : ''}${d === today ? ' today' : ''}`} onClick={() => onDay(d)} aria-label={label}>
                 <span className="cal-dn num">{Number(d.slice(8))}</span>
                 <span className="cal-ico" aria-hidden="true">
-                  {icons.slice(0, 2).join('')}
+                  {icons.slice(0, 2).map((ic, idx) => <ActivityIcon key={idx} icon={ic} size={15} />)}
                   {icons.length > 2 && <i>+{icons.length - 2}</i>}
                 </span>
               </button>

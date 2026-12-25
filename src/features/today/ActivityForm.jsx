@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Icon from '../../components/Icon.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import DateField from '../../components/DateField.jsx'
 import BlobImg from '../../components/BlobImg.jsx'
 import ProductPicker from '../../components/ProductPicker.jsx'
@@ -192,7 +193,7 @@ function ActivityForm() {
         {types.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={f.typeId === t.id}
             className={`chip ${f.typeId === t.id ? 'on' : ''}`} onClick={() => set('typeId', t.id)}>
-            <span aria-hidden="true">{t.icon}</span>{t.name}
+            <ActivityIcon icon={t.icon} size={22} />{t.name}
           </button>
         ))}
       </div>

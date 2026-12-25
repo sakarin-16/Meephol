@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import Icon from '../../components/Icon.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import { useActivityTypes, usePlots } from '../../db/hooks.js'
 import { money, thaiDate } from '../../lib/format.js'
 import ActivityRow from './ActivityRow.jsx'
@@ -43,7 +44,7 @@ export default function HistoryPage() {
       <div className="type-chips">
         <button className={`chip ${!typeId ? 'on' : ''}`} onClick={() => setTypeId('')}>ทั้งหมด</button>
         {types.map((t) => (
-          <button key={t.id} className={`chip ${typeId === t.id ? 'on' : ''}`} onClick={() => setTypeId(t.id)}>{t.icon} {t.name}</button>
+          <button key={t.id} className={`chip ${typeId === t.id ? 'on' : ''}`} onClick={() => setTypeId(t.id)}><ActivityIcon icon={t.icon} size={22} /> {t.name}</button>
         ))}
       </div>
       {byDate.length === 0 && <p className="muted card">ไม่มีงานที่ตรงกับตัวกรอง</p>}

@@ -13,6 +13,7 @@ import {
 import { money, num, thaiDate, todayLocal, MONTHS_TH, MONTHS_TH_FULL } from '../../lib/format.js'
 import { formatArea } from '../../lib/area.js'
 import Icon from '../../components/Icon.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import { EmptyState } from '../../components/ui.jsx'
 import DateField from '../../components/DateField.jsx'
 import Bars, { Donut, StackBar } from './Bars.jsx'
@@ -302,7 +303,7 @@ export default function ReportsPage() {
         <h2>จำนวนครั้งที่ทำงาน · {rangeLabel}</h2>
         {data.counts.length === 0 ? <p className="muted small">ไม่มีงานในช่วงนี้</p> : data.counts.map(({ t, n, per }) => (
           <div key={t.id} className="count-row">
-            <div className="row"><span aria-hidden="true">{t.icon}</span><b className="grow">{t.name}</b><b className="num">{n} ครั้ง</b></div>
+            <div className="row"><ActivityIcon icon={t.icon} size={24} /><b className="grow">{t.name}</b><b className="num">{n} ครั้ง</b></div>
             <div className="small muted">{per.join(' · ')}</div>
           </div>
         ))}

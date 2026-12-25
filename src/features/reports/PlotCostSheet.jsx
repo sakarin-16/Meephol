@@ -1,4 +1,5 @@
 import Sheet from '../../components/Sheet.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import { formatArea } from '../../lib/area.js'
 import { money, thaiDate } from '../../lib/format.js'
 
@@ -38,7 +39,7 @@ export default function PlotCostSheet({ plotRow, rangeLabel, drilldown, colorOfC
           {drilldown.items.map((item) => (
             <div key={item.activityId} className="drill-item">
               <div className="row">
-                <span aria-hidden="true">{item.typeIcon}</span>
+                <ActivityIcon icon={item.typeIcon} size={26} />
                 <div className="grow">
                   <b>{item.typeName}</b>
                   <div className="small muted">{thaiDate(item.date)}</div>

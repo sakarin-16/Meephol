@@ -7,6 +7,7 @@ import { useGardenId } from '../../GardenContext.js'
 import { money, thaiDate, todayLocal } from '../../lib/format.js'
 import { fetchLatestAnnouncement } from '../../lib/community.js'
 import Icon from '../../components/Icon.jsx'
+import ActivityIcon from '../../components/ActivityIcon.jsx'
 import { useUi } from '../../components/ui.jsx'
 import ActivityRow from './ActivityRow.jsx'
 import TypesSheet from './TypesSheet.jsx'
@@ -16,7 +17,6 @@ import { useAuth } from '../auth/AuthContext.jsx'
 
 const DAY = 24 * 60 * 60 * 1000
 const weekday = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('th-TH', { weekday: 'long' })
-const TINT_CLS = ['ico-water', 'ico-leaf', 'ico-cream', 'ico-warm']
 
 export default function TodayPage() {
   const gardenId = useGardenId()
@@ -40,16 +40,7 @@ export default function TodayPage() {
     if (!auth?.cloudEnabled) return
     let alive = true
     fetchLatestAnnouncement().then((p) => { if (alive) setAnnounce(p) }).catch(() => {})
-    const openTypesEditor = async () => {
-    const ok = await ui.confirm({
-      title: 'แก้ไขปุ่มบันทึกงานด่วน?',
-      text: 'คุณกำลังจะเข้าสู่หน้าเพิ่ม ลบ เปลี่ยนชื่อ หรือเรียงลำดับประเภทงานในสวน ต้องการดำเนินการต่อหรือไม่?',
-      ok: 'เข้าสู่หน้าแก้ไข',
-    })
-    if (ok) setTypesOpen(true)
-  }
-
-  return () => { alive = false }
+    return () => { alive = false }
   }, [auth?.cloudEnabled])
 
   if (!types || !summaries) return <section className="page" />
@@ -129,9 +120,9 @@ export default function TodayPage() {
           </button>
         </div>
         <div className="type-grid big">
-          {big.map((t, i) => (
+          {big.map((t) => (
             <Link key={t.id} to={`/activity/new/${t.id}`} className="type-btn">
-              <span className={`type-ico ${TINT_CLS[i % TINT_CLS.length]}`} aria-hidden="true">{t.icon}</span>
+              <span className="type-ico" aria-hidden="true"><ActivityIcon icon={t.icon} size={48} /></span>
               <span className="type-label">{t.name}</span>
             </Link>
           ))}
@@ -140,7 +131,7 @@ export default function TodayPage() {
           <div className="type-grid">
             {small.map((t) => (
               <Link key={t.id} to={`/activity/new/${t.id}`} className="type-btn sm">
-                <span className="type-ico" aria-hidden="true">{t.icon}</span>
+                <span className="type-ico" aria-hidden="true"><ActivityIcon icon={t.icon} size={44} /></span>
                 <span className="type-label">{t.name}</span>
               </Link>
             ))}
