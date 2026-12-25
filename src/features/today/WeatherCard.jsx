@@ -302,14 +302,21 @@ export default function WeatherCard({ plots, garden }) {
                   <span className="wh-ico" aria-hidden="true">{h.icon}</span>
                   <b className="wh-temp num">{h.temp}°</b>
                   <span className={`wh-rain num ${rainLvl}`}>💧{h.rainProb}%</span>
-                  <span className={`wh-wind num ${windLvl}`}>💨{h.wind}</span>
+                  <span className={`wh-wind num ${windLvl}`}>
+                    <img className="wind-ico" src="/icons/wind.png" alt="" aria-hidden="true" />
+                    {h.wind}
+                  </span>
                   <span className={`spray-dot lvl-${h.spray.level}`} aria-label={h.spray.tag} title={h.spray.tag} />
                 </div>
               )
             })}
           </div>
           <div className="weather-foot">
-            <span>🟢 เหมาะพ่นยา · 🟡 ระวังฝนหรือลม · 🔴 เลี่ยงพ่น</span>
+            <span className="weather-legend">
+              <span className="wl-item"><span className="spray-dot lvl-ok" aria-hidden="true" /> เหมาะพ่นยา</span>
+              <span className="wl-item"><span className="spray-dot lvl-warn" aria-hidden="true" /> ระวังฝนหรือลม</span>
+              <span className="wl-item"><span className="spray-dot lvl-no" aria-hidden="true" /> เลี่ยงพ่น</span>
+            </span>
             <span>{creditText}</span>
           </div>
         </div>
@@ -345,7 +352,9 @@ export default function WeatherCard({ plots, garden }) {
               <div key={d.date} className="weather-day">
                 <b className="wd-name">{d.dayLabel}</b>
                 <span className="wd-ico" aria-hidden="true">{d.icon}</span>
-                <span className="wd-stat num">💧{d.rainProb}% · 💨{d.windMax}</span>
+                <span className="wd-stat num">
+                  💧{d.rainProb}% · <img className="wind-ico" src="/icons/wind.png" alt="" aria-hidden="true" />{d.windMax}
+                </span>
                 <b className="wd-temp num">{d.tempMin}°/{d.tempMax}°</b>
                 <span className={`spray-pill lvl-${d.spray.level}`}>{d.dayTag}</span>
               </div>
