@@ -94,3 +94,32 @@ export async function billSession(session) {
 export async function deleteBill(billId) {
   await softDelete('bills', billId)
 }
+
+// แก้ไขราคา/ข้อมูลบิลหลังออกบิลแล้ว โดยล็อกน้ำหนักและตะกร้าเดิมไว้ทั้งหมด + ประทับเวลา editedAt
+export async function updateBillDetails(billId, { prices = {}, seller, buyer, crop, note } = {}) {
+  const updated = await db.transaction('rw', db.bills, async () => {
+    const bill = await db.bills.get(billId)
+    if (!bill || bill.deletedAt) return null
+    const prev = bill.snapshot || {}
+    const grades = (prev.grades || []).map((g) => {
+      if (!(g.id in prices)) return g
+      const raw = Number(prices[g.id])
+      const pricePerKg = Number.isFinite(raw) && raw > 0 ? raw : 0
+      return { ...g, pricePerKg }
+    })
+    const snapshot = {
+      ...prev,
+      grades,
+      seller: seller !== undefined ? String(seller).trim() : (prev.seller || ''),
+      buyer: buyer !== undefined ? String(buyer).trim() : (prev.buyer || ''),
+      crop: crop !== undefined ? String(crop).trim() : (prev.crop || ''),
+      note: note !== undefined ? String(note).trim() : (prev.note || ''),
+    }
+    const totals = sessionTotals({ grades, baskets: snapshot.baskets || [] })
+    const now = Date.now()
+    await db.bills.update(billId, { snapshot, totals, editedAt: now, updatedAt: now })
+    return { ...bill, snapshot, totals, editedAt: now, updatedAt: now }
+  })
+  if (updated) notifyWrite()
+  return updated
+}

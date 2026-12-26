@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Icon from '../../components/Icon.jsx'
-import { useUi } from '../../components/ui.jsx'
+import { Field, NumberInput, toNum, useUi } from '../../components/ui.jsx'
 import { db } from '../../db/db.js'
 import { money, num, thaiDate, ymd } from '../../lib/format.js'
-import { netWeight } from '../../lib/weigh.js'
+import { netWeight, sessionTotals } from '../../lib/weigh.js'
 import { downloadFile, shareOrDownload } from '../../lib/share.js'
 import { makeBillPdf, makeBillPng } from './billPdf.js'
 import Sheet from '../../components/Sheet.jsx'
 import { BillLogoField, DEFAULT_BILL_LOGO, useBillLogo } from './BillLogo.jsx'
-import { deleteBill } from './session.js'
+import { deleteBill, updateBillDetails } from './session.js'
 import { isIOS } from '../../lib/install.js'
 
 export default function BillView() {
@@ -25,6 +25,7 @@ export default function BillView() {
   const [zoom, setZoom] = useState(1)
   const [pic, setPic] = useState(null) // { file, url } รูปบิลที่สร้างแล้ว รอบันทึก
   const [logoOpen, setLogoOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const logo = useBillLogo()
   useEffect(() => () => pic && URL.revokeObjectURL(pic.url), [pic])
   // ย่อพรีวิวให้พอดีจอ (ตัวบิลจริงกว้าง 640px เพื่อให้ PDF คมชัด)
@@ -129,6 +130,11 @@ export default function BillView() {
               <b>ใบชั่งน้ำหนัก / บิลซื้อขาย</b>
               <div className="small">เลขที่ {bill.number}</div>
               <div className="small">{thaiDate(ymd(d))} เวลา {time} น.</div>
+              {bill.editedAt && (
+                <div className="small muted">
+                  แก้ไขล่าสุด {thaiDate(ymd(new Date(bill.editedAt)))} เวลา {new Date(bill.editedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
+                </div>
+              )}
             </div>
           </div>
           <div className="bill-parties">
@@ -164,12 +170,16 @@ export default function BillView() {
         </div>
         </div>
       </div>
-      <button type="button" className="btn" onClick={() => setLogoOpen(true)}><Icon name="image" size={18} />เปลี่ยนโลโก้หัวบิล</button>
+      <div className="grid-2">
+        <button type="button" className="btn" onClick={() => setEditOpen(true)} disabled={busy}><Icon name="edit" size={18} />แก้ไขราคา/ข้อมูลบิล</button>
+        <button type="button" className="btn" onClick={() => setLogoOpen(true)} disabled={busy}><Icon name="image" size={18} />เปลี่ยนโลโก้หัวบิล</button>
+      </div>
       <Link to="/weigh" className="btn btn-gold btn-block">เริ่มชั่งรอบใหม่</Link>
       <button type="button" className="btn btn-danger btn-block" onClick={removeBill} disabled={busy}>
         <Icon name="trash" size={18} />ลบบิลนี้
       </button>
 
+      {editOpen && <EditBillSheet bill={bill} onClose={() => setEditOpen(false)} />}
       {logoOpen && (
         <Sheet title="โลโก้หัวบิล" onClose={() => setLogoOpen(false)}>
           <BillLogoField />
@@ -183,5 +193,77 @@ export default function BillView() {
         </Sheet>
       )}
     </section>
+  )
+}
+
+function EditBillSheet({ bill, onClose }) {
+  const ui = useUi()
+  const s = bill.snapshot || {}
+  const usedIds = new Set((s.baskets || []).map((b) => b.gradeId))
+  const usedGrades = (s.grades || []).filter((g) => usedIds.has(g.id))
+  const [prices, setPrices] = useState(() => Object.fromEntries(usedGrades.map((g) => [g.id, g.pricePerKg ? String(g.pricePerKg) : ''])))
+  const [seller, setSeller] = useState(s.seller || '')
+  const [buyer, setBuyer] = useState(s.buyer || '')
+  const [crop, setCrop] = useState(s.crop || '')
+  const [note, setNote] = useState(s.note || '')
+  const [saving, setSaving] = useState(false)
+
+  const previewGrades = (s.grades || []).map((g) => (g.id in prices ? { ...g, pricePerKg: toNum(prices[g.id]) } : g))
+  const preview = sessionTotals({ grades: previewGrades, baskets: s.baskets || [] })
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const numericPrices = Object.fromEntries(Object.entries(prices).map(([gid, v]) => [gid, toNum(v)]))
+      await updateBillDetails(bill.id, { prices: numericPrices, seller, buyer, crop, note })
+      ui.toast('อัปเดตข้อมูลบิลแล้ว')
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={`แก้ไขบิล ${bill.number}`}
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={save} disabled={saving}>
+          {saving ? 'กำลังบันทึก...' : `บันทึก · ยอดใหม่ ${money(preview.amount)} บาท`}
+        </button>
+      }
+    >
+      <p className="small muted">น้ำหนักและจำนวนตะกร้า ({preview.count} ตะกร้า · {num(preview.kg)} กก.) ถูกล็อกไว้ตามที่ชั่งจริง แก้ไขได้เฉพาะราคาและรายละเอียดบิล</p>
+      <div className="stack-12">
+        {usedGrades.map((g) => {
+          const row = preview.byGrade.find((x) => x.gradeId === g.id)
+          return (
+            <div key={g.id} className="grade-price">
+              <div className="row">
+                <b className="grow">{g.name}</b>
+                <span className="muted small">{row?.count || 0} ตะกร้า · {num(row?.kg || 0)} กก.</span>
+              </div>
+              <div className="row">
+                <NumberInput
+                  className="input grow"
+                  value={prices[g.id] ?? ''}
+                  onChange={(v) => setPrices((p) => ({ ...p, [g.id]: v }))}
+                  placeholder="ราคา/กก."
+                  aria-label={`ราคาต่อกิโล ${g.name}`}
+                />
+                <span className="muted">บ./กก.</span>
+                <b className="num amount">{money(row?.amount || 0)}</b>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="grid-2">
+        <Field label="ผู้ขาย"><input value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="ชื่อสวน/ผู้ขาย" /></Field>
+        <Field label="ผู้ซื้อ"><input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="ชื่อล้ง/ผู้ซื้อ" /></Field>
+      </div>
+      <Field label="สินค้า"><input value={crop} onChange={(e) => setCrop(e.target.value)} placeholder="ทุเรียนหมอนทอง" /></Field>
+      <Field label="หมายเหตุ"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น มีดแรก แปลงหมอนทอง" /></Field>
+    </Sheet>
   )
 }

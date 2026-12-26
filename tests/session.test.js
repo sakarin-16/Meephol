@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { test, expect, beforeEach } from 'vitest'
 import { db, seedIfEmpty } from '../src/db/db.js'
 import { onDbWrite } from '../src/db/repo.js'
-import { addBasket, ensureOpenSession, patchSession, setGradePrice, billSession, deleteBill } from '../src/features/weigh/session.js'
+import { addBasket, ensureOpenSession, patchSession, setGradePrice, billSession, deleteBill, updateBillDetails } from '../src/features/weigh/session.js'
 
 let g
 beforeEach(async () => {
@@ -70,6 +70,39 @@ test('deleteBill soft-deletes the bill and triggers auto-sync via onDbWrite', as
     expect(writes).toBe(1)
     const visible = await db.bills.where({ gardenId: g }).filter((b) => !b.deletedAt).toArray()
     expect(visible).toHaveLength(0)
+  } finally {
+    unsub()
+  }
+})
+
+test('updateBillDetails updates price & party fields, locks baskets, stamps editedAt, and syncs', async () => {
+  const s = await sessionWithBasket()
+  const billId = await billSession(s)
+  const before = await db.bills.get(billId)
+  const gradeId = before.snapshot.grades[0].id
+  let writes = 0
+  const unsub = onDbWrite(() => { writes += 1 })
+  try {
+    const res = await updateBillDetails(billId, {
+      prices: { [gradeId]: 160 },
+      seller: ' สวนทุเรียนแม่ ',
+      buyer: ' ล้งเจ๊พร ',
+      crop: 'ทุเรียนหมอนทอง',
+      note: 'ปรับราคาเพิ่ม 10 บาท',
+    })
+    expect(res).toBeTruthy()
+    const after = await db.bills.get(billId)
+    // ตะกร้าและน้ำหนักเดิมถูกล็อกเหมือนเดิม 100%
+    expect(after.snapshot.baskets).toEqual(before.snapshot.baskets)
+    expect(after.snapshot.tareKg).toBe(before.snapshot.tareKg)
+    // ยอดเงินใหม่ = (25.5 - 3) * 160 = 3600
+    expect(after.totals.amount).toBe(3600)
+    expect(after.snapshot.seller).toBe('สวนทุเรียนแม่')
+    expect(after.snapshot.buyer).toBe('ล้งเจ๊พร')
+    expect(after.snapshot.crop).toBe('ทุเรียนหมอนทอง')
+    expect(after.snapshot.note).toBe('ปรับราคาเพิ่ม 10 บาท')
+    expect(after.editedAt).toBeTypeOf('number')
+    expect(writes).toBe(1)
   } finally {
     unsub()
   }
