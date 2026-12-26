@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { formatPostTime, resolveAuthorName } from '../src/lib/community.js'
 
 describe('community helpers', () => {
@@ -14,5 +14,45 @@ describe('community helpers', () => {
     expect(resolveAuthorName({ user_metadata: { full_name: 'คุณต้อ' } }, 'สวนของฉัน', true)).toBe('ผู้ดูแล (คุณต้อ)')
     expect(resolveAuthorName({ email: 'a@b.com' }, 'สวนลุงสมชาย', false)).toBe('สวนลุงสมชาย')
     expect(resolveAuthorName({ email: 'somchai@gmail.com' }, 'สวนของฉัน', false)).toBe('somchai')
+  })
+
+  it('fetchPosts queries community_likes using composite key (post_id, user_id) without nonexistent id column', async () => {
+    const calls = []
+    const makeChain = (table) => {
+      const rec = { table, selectCols: '', orders: [] }
+      calls.push(rec)
+      const chain = {
+        select(cols) { rec.selectCols = cols; return chain },
+        eq() { return chain },
+        in() { return chain },
+        order(col) { rec.orders.push(col); return chain },
+        limit() { return chain },
+        range() { return chain },
+        then(res) {
+          if (table === 'community_posts') return res({ data: [{ id: 'p1', body: 'hi' }], error: null })
+          if (table === 'community_likes') return res({ data: [{ post_id: 'p1', user_id: 'u1' }], error: null })
+          if (table === 'community_comments') return res({ data: [{ id: 'c1', post_id: 'p1' }], error: null })
+          return res({ data: [], error: null })
+        },
+      }
+      return chain
+    }
+    vi.resetModules()
+    vi.doMock('../src/lib/supabase.js', () => ({
+      supabase: { from: (table) => makeChain(table) },
+    }))
+    const { fetchPosts } = await import('../src/lib/community.js')
+    const posts = await fetchPosts({ userId: 'u1' })
+    expect(posts).toHaveLength(1)
+    expect(posts[0].likeCount).toBe(1)
+    expect(posts[0].liked).toBe(true)
+    expect(posts[0].commentCount).toBe(1)
+    const likeCalls = calls.filter((c) => c.table === 'community_likes')
+    for (const c of likeCalls) {
+      const cols = c.selectCols.split(',').map((s) => s.trim())
+      expect(cols).not.toContain('id')
+      expect(c.orders).not.toContain('id')
+    }
+    vi.doUnmock('../src/lib/supabase.js')
   })
 })

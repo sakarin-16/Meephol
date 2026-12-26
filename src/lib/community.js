@@ -54,12 +54,14 @@ export async function fetchLatestAnnouncement() {
   return data || null
 }
 
-async function fetchAllPostRefs(table, selectCols, ids) {
+async function fetchAllPostRefs(table, selectCols, ids, orderCols = ['post_id']) {
   const PAGE = 1000
   const all = []
   for (let from = 0; ; from += PAGE) {
     let q = supabase.from(table).select(selectCols).in('post_id', ids)
-    if (typeof q.order === 'function') q = q.order('id', { ascending: true })
+    if (typeof q.order === 'function') {
+      for (const col of orderCols) q = q.order(col, { ascending: true })
+    }
     if (typeof q.range === 'function') q = q.range(from, from + PAGE - 1)
     const { data, error } = await q
     if (error) throw error
@@ -86,8 +88,8 @@ export async function fetchPosts({ category = 'ทั้งหมด', userId = 
 
   const ids = posts.map((p) => p.id)
   const [likes, comments, myLikesRes] = await Promise.all([
-    fetchAllPostRefs('community_likes', 'id, post_id', ids),
-    fetchAllPostRefs('community_comments', 'id, post_id', ids),
+    fetchAllPostRefs('community_likes', 'post_id, user_id', ids, ['post_id', 'user_id']),
+    fetchAllPostRefs('community_comments', 'id, post_id', ids, ['id']),
     userId
       ? supabase.from('community_likes').select('post_id').in('post_id', ids).eq('user_id', userId)
       : Promise.resolve({ data: [], error: null }),
