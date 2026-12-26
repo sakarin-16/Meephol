@@ -4,32 +4,47 @@ import Icon from '../../components/Icon.jsx'
 import { num } from '../../lib/format.js'
 import { normalizeRoomCode } from '../../lib/liveWeigh.js'
 import { useLiveViewer } from './useLiveBroadcast.js'
-
-const speak = (text) => {
-  const synth = window.speechSynthesis
-  if (!synth) return
-  const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('th'))
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'th-TH'
-  if (voice) u.voice = voice
-  synth.cancel()
-  synth.speak(u)
-}
+import { useUi } from '../../components/ui.jsx'
+import {
+  isSpeechSupported,
+  warmVoices,
+  speakThai,
+  unlockSpeech,
+  stopSpeech,
+  formatWeightSpeech,
+} from '../../lib/speech.js'
 
 export default function LiveWeighPage() {
   const { code: paramCode } = useParams()
   const navigate = useNavigate()
+  const ui = useUi()
   const [input, setInput] = useState(paramCode || '')
   const [voice, setVoice] = useState(false)
   const lastSpokenId = useRef(null)
   const viewer = useLiveViewer(paramCode || '')
+
+  useEffect(() => { warmVoices() }, [])
+
+  const toggleVoice = () => {
+    const next = !voice
+    if (next) {
+      if (!isSpeechSupported()) {
+        ui.toast('เบราว์เซอร์นี้ไม่รองรับเสียงพูด แนะนำเปิดผ่าน Chrome หรือ Safari')
+        return
+      }
+      unlockSpeech('เปิดเสียงแล้ว')
+    } else {
+      stopSpeech()
+    }
+    setVoice(next)
+  }
 
   // อ่านเสียงน้ำหนักอัตโนมัติเมื่อเครื่องชั่งเพิ่มตะกร้าใหม่ (ถ้าผู้ซื้อเปิดเสียงไว้)
   useEffect(() => {
     const added = viewer.payload?.lastAdded
     if (!voice || !added?.id || added.id === lastSpokenId.current) return
     lastSpokenId.current = added.id
-    speak(`${added.gradeName || ''} ${num(added.netKg)} กิโล`)
+    speakThai(formatWeightSpeech(added.netKg, added.gradeName || ''))
   }, [voice, viewer.payload?.lastAdded])
 
   const submitCode = (e) => {
@@ -94,7 +109,7 @@ export default function LiveWeighPage() {
           className={`icon-btn icon-pill ${voice ? 'on' : ''}`}
           aria-label={voice ? 'ปิดเสียงอ่าน' : 'เปิดเสียงอ่าน'}
           aria-pressed={voice}
-          onClick={() => setVoice((v) => !v)}
+          onClick={toggleVoice}
         >
           <Icon name={voice ? 'speaker' : 'mute'} />
         </button>

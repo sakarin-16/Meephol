@@ -15,17 +15,14 @@ import { useOpenSession } from './useSession.js'
 import { addBasket, patchSession } from './session.js'
 import { uuid } from '../../lib/uuid.js'
 import { trackEvent } from '../../lib/analytics.js'
-
-const speak = (text) => {
-  const synth = window.speechSynthesis
-  if (!synth) return
-  const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('th'))
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'th-TH'
-  if (voice) u.voice = voice
-  synth.cancel()
-  synth.speak(u)
-}
+import {
+  isSpeechSupported,
+  warmVoices,
+  speakThai,
+  unlockSpeech,
+  stopSpeech,
+  formatWeightSpeech,
+} from '../../lib/speech.js'
 
 export default function WeighPage() {
   const s = useOpenSession()
@@ -42,7 +39,25 @@ export default function WeighPage() {
 
   const live = useLiveHost(s, display, lastAdded)
 
-  useEffect(() => { getSetting('weighVoice', false).then(setVoice) }, [])
+  useEffect(() => {
+    warmVoices()
+    getSetting('weighVoice', false).then(setVoice)
+  }, [])
+
+  const toggleVoice = () => {
+    const next = !voice
+    if (next) {
+      if (!isSpeechSupported()) {
+        ui.toast('เบราว์เซอร์นี้ไม่รองรับเสียงพูด แนะนำเปิดผ่าน Chrome หรือ Safari')
+        return
+      }
+      unlockSpeech('เปิดเสียงแล้ว')
+    } else {
+      stopSpeech()
+    }
+    setVoice(next)
+    setSetting('weighVoice', next)
+  }
 
   const add = useCallback(async () => {
     const cur = sRef.current
@@ -52,13 +67,14 @@ export default function WeighPage() {
     if (!canAdd(net)) return
     addingRef.current = true
     const gName = (cur.grades.find((g) => g.id === cur.currentGradeId) || cur.grades[0])?.name || 'เกรด A'
+    // เรียกพูดแบบ synchronous ก่อน await เพื่อให้ผ่าน user-gesture lock บน iOS Safari / มือถือ
+    if (voice) speakThai(formatWeightSpeech(net))
     displayRef.current = '0'
     setDisplay('0')
     try {
       const added = await addBasket(cur.id, scale)
       if (added) {
         setLastAdded({ id: uuid(), netKg: net, gradeName: gName, at: Date.now() })
-        if (voice) speak(`${num(net)} กิโล`)
       }
     } finally {
       addingRef.current = false
@@ -127,7 +143,7 @@ export default function WeighPage() {
         </button>
         <span className="grow" />
         <button type="button" className={`weigh-pill ${voice ? 'on' : ''}`} aria-label={voice ? 'ปิดเสียงอ่าน' : 'เปิดเสียงอ่าน'} aria-pressed={voice}
-          onClick={() => { setVoice(!voice); setSetting('weighVoice', !voice) }}>
+          onClick={toggleVoice}>
           <Icon name={voice ? 'speaker' : 'mute'} size={17} />
           <span>เสียง</span>
         </button>
