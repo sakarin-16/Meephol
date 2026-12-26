@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { test, expect, beforeEach } from 'vitest'
 import { db, seedIfEmpty } from '../src/db/db.js'
 import { onDbWrite } from '../src/db/repo.js'
-import { addBasket, ensureOpenSession, patchSession, setGradePrice, billSession } from '../src/features/weigh/session.js'
+import { addBasket, ensureOpenSession, patchSession, setGradePrice, billSession, deleteBill } from '../src/features/weigh/session.js'
 
 let g
 beforeEach(async () => {
@@ -56,4 +56,21 @@ test('concurrent addBasket calls preserve every basket atomically', async () => 
   await Promise.all([addBasket(id, 20), addBasket(id, 25), addBasket(id, 30)])
   const s = await db.weighSessions.get(id)
   expect(s.baskets.map((b) => b.scaleKg).sort((a, b) => a - b)).toEqual([20, 25, 30])
+})
+
+test('deleteBill soft-deletes the bill and triggers auto-sync via onDbWrite', async () => {
+  const s = await sessionWithBasket()
+  const billId = await billSession(s)
+  let writes = 0
+  const unsub = onDbWrite(() => { writes += 1 })
+  try {
+    await deleteBill(billId)
+    const row = await db.bills.get(billId)
+    expect(row.deletedAt).toBeTypeOf('number')
+    expect(writes).toBe(1)
+    const visible = await db.bills.where({ gardenId: g }).filter((b) => !b.deletedAt).toArray()
+    expect(visible).toHaveLength(0)
+  } finally {
+    unsub()
+  }
 })

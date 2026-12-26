@@ -10,6 +10,7 @@ import { downloadFile, shareOrDownload } from '../../lib/share.js'
 import { makeBillPdf, makeBillPng } from './billPdf.js'
 import Sheet from '../../components/Sheet.jsx'
 import { BillLogoField, DEFAULT_BILL_LOGO, useBillLogo } from './BillLogo.jsx'
+import { deleteBill } from './session.js'
 import { isIOS } from '../../lib/install.js'
 
 export default function BillView() {
@@ -35,7 +36,7 @@ export default function BillView() {
     return () => ro.disconnect()
   }, [bill])
   if (bill === undefined) return <section className="page" />
-  if (!bill) return <section className="page"><p>ไม่พบบิล</p></section>
+  if (!bill || bill.deletedAt) return <section className="page"><p>ไม่พบบิล</p></section>
 
   const { snapshot: s, totals: t } = bill
   const d = new Date(bill.createdAt)
@@ -90,6 +91,19 @@ export default function BillView() {
     } catch {
       ui.toast('สร้างไฟล์ PDF ไม่สำเร็จ ลองอีกครั้ง')
     }
+  }
+
+  const removeBill = async () => {
+    const ok = await ui.confirm({
+      title: `ลบบิล ${bill.number}?`,
+      text: 'ข้อมูลบิลนี้จะถูกลบออกจากประวัติและคลาวด์ ไม่สามารถกู้คืนได้',
+      ok: 'ลบบิล',
+      danger: true,
+    })
+    if (!ok) return
+    await deleteBill(bill.id)
+    ui.toast('ลบบิลแล้ว')
+    nav('/weigh/bills', { replace: true })
   }
 
   return (
@@ -152,6 +166,9 @@ export default function BillView() {
       </div>
       <button type="button" className="btn" onClick={() => setLogoOpen(true)}><Icon name="image" size={18} />เปลี่ยนโลโก้หัวบิล</button>
       <Link to="/weigh" className="btn btn-gold btn-block">เริ่มชั่งรอบใหม่</Link>
+      <button type="button" className="btn btn-danger btn-block" onClick={removeBill} disabled={busy}>
+        <Icon name="trash" size={18} />ลบบิลนี้
+      </button>
 
       {logoOpen && (
         <Sheet title="โลโก้หัวบิล" onClose={() => setLogoOpen(false)}>

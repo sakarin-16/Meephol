@@ -1,5 +1,5 @@
 import { db } from '../../db/db.js'
-import { notifyWrite } from '../../db/repo.js'
+import { notifyWrite, softDelete } from '../../db/repo.js'
 import { sessionTotals } from '../../lib/weigh.js'
 import { uuid } from '../../lib/uuid.js'
 import { trackEvent } from '../../lib/analytics.js'
@@ -89,4 +89,8 @@ export async function billSession(session) {
     trackEvent('weigh_bill_created')
     return bill.id
   })
+}
+
+export async function deleteBill(billId) {
+  await softDelete('bills', billId)
 }
